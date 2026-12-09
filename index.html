@@ -53,8 +53,8 @@
     .ball.extra { border-style: dashed; border-color: var(--red); }
     .ball.hit { background: #16a34a; border-color: #15803d; color: #fff; }
     .ball.hit-extra { background: #ea580c; border-color: #c2410c; color: #fff; }
+    .extra-tag { font-size: 0.82rem; font-weight: 700; color: #991b1b; margin-left: 2px; }
 
-    /* Farvning af vindertal-række ud fra score */
     .win-row-5 .ball:not(.hit):not(.hit-extra) { background: #fef9c3; border-color: #ca8a04; }
     .win-row-6 .ball:not(.hit):not(.hit-extra) { background: #dcfce7; border-color: #16a34a; }
     .win-row-6-1 .ball:not(.hit):not(.hit-extra) { background: #ffedd5; border-color: #ea580c; }
@@ -106,7 +106,7 @@
     <div class="card">
       <h2>Mine kuponrækker</h2>
       <div class="help">
-        Øverst ser du din aktive kupons stamdata (inkl. købsdato, startdato for første trækning og gyldighedsperiode) samt alle rækker, der pt. ligger på kuponen.
+        Øverst vises din aktive kupon (inkl. købsdato, startdato for første trækning og gyldighedsperiode – standard er 5 uger, mens julekuponen har en ekstra 6. uge) samt alle rækker på kuponen.
       </div>
       <div class="coupon-info-grid" id="couponSummary"></div>
       <div id="myRowsList"></div>
@@ -119,14 +119,14 @@
     <div class="card">
       <h2>Matchende rækker</h2>
       <div class="help">
-        Vælg <strong>periode</strong> (hele kuponens gyldighedsperiode på f.eks. 5–6 uger, kun den seneste trækning, eller alle indlæste trækninger) og vælg <strong>kap / mindste antal match</strong> (f.eks. mindst 5 rigtige, eller 1–7 rigtige). Tabellen viser <strong>Årstal</strong> forrest og <strong>Uge</strong> foran vindertallene.
+        Vælg <strong>periode</strong> (kuponens gyldighedsperiode, kun den seneste trækning eller alle indlæste trækninger) og vælg <strong>kap / mindste antal match</strong>. Tabellen viser <strong>Årstal</strong> forrest og <strong>Uge</strong> foran vindertallene samt <strong>+ Tillæg</strong>.
       </div>
 
       <div class="controls">
         <label class="inline">
           Periode:
           <select id="periodeMode" onchange="renderAll()">
-            <option value="gyldighed">Kuponens gyldighedsperiode (5/6 uger)</option>
+            <option value="gyldighed">Kuponens gyldighedsperiode</option>
             <option value="seneste">Kun seneste trækning</option>
             <option value="alle">Alle indlæste trækninger i hukommelsen</option>
           </select>
@@ -157,7 +157,7 @@
     <div class="card">
       <h2>Udvid med ny kuponrække eller slet kupon</h2>
       <div class="help">
-        Her kan du tilføje en ny 7-tals række til kuponen, opdatere kuponens datoer/ugeantal eller slette hele kuponen.
+        Her kan du tilføje en ny 7-tals række til kuponen, tilpasse kuponens datoer/ugeantal (f.eks. 6 uger på en julekupon) eller slette kuponen helt.
       </div>
 
       <strong>Ny kuponrække (7 forskellige tal mellem 1 og 36):</strong>
@@ -182,7 +182,7 @@
           <label>Købsdato <input type="date" id="editKoebsdato"></label>
           <label>Startdato (1. trækning) <input type="date" id="editStartdato"></label>
           <label>Startuge <input type="number" id="editStartuge" min="1" max="53"></label>
-          <label>Antal uger <input type="number" id="editAntaluger" min="1" max="52"></label>
+          <label>Antal uger (standard 5, julekupon 6) <input type="number" id="editAntaluger" min="1" max="52"></label>
         </div>
         <button class="secondary" onclick="saveCouponMeta()">Gem kuponoplysninger</button>
       </details>
@@ -239,8 +239,8 @@
 </div>
 
 <script>
-  const KEY_COUPON = "lottotjekker_kupon_v3";
-  const KEY_DRAWS = "lottotjekker_traekninger_v3";
+  const KEY_COUPON = "lottotjekker_kupon_v4";
+  const KEY_DRAWS = "lottotjekker_traekninger_v4";
 
   const DEFAULT_COUPON = {
     navn: "Julekupon",
@@ -249,7 +249,11 @@
     startuge: 50,
     antalUger: 6,
     raekker: [
-      [3, 4, 12, 18, 27, 32, 34]
+      [11, 13, 14, 16, 17, 18, 24],
+      [10, 11, 12, 14, 18, 20, 26],
+      [1, 8, 15, 17, 22, 29, 36],
+      [6, 9, 11, 16, 21, 26, 31],
+      [1, 6, 7, 9, 17, 25, 28]
     ]
   };
 
@@ -258,7 +262,9 @@
 
   function loadCoupon() {
     const raw = localStorage.getItem(KEY_COUPON);
-    return raw ? { ...DEFAULT_COUPON, ...JSON.parse(raw) } : { ...DEFAULT_COUPON, raekker: [...DEFAULT_COUPON.raekker] };
+    return raw
+      ? { ...DEFAULT_COUPON, ...JSON.parse(raw) }
+      : { ...DEFAULT_COUPON, raekker: DEFAULT_COUPON.raekker.map(r => [...r]) };
   }
 
   function saveCoupon() {
@@ -311,15 +317,15 @@
     document.getElementById("editKoebsdato").value = coupon.koebsdato || "";
     document.getElementById("editStartdato").value = coupon.startdato || "";
     document.getElementById("editStartuge").value = coupon.startuge || 50;
-    document.getElementById("editAntaluger").value = coupon.antalUger || 6;
+    document.getElementById("editAntaluger").value = coupon.antalUger || 5;
   }
 
   function saveCouponMeta() {
-    coupon.navn = document.getElementById("editNavn").value.trim() || "Julekupon";
+    coupon.navn = document.getElementById("editNavn").value.trim() || "Lottokupon";
     coupon.koebsdato = document.getElementById("editKoebsdato").value;
     coupon.startdato = document.getElementById("editStartdato").value;
     coupon.startuge = parseInt(document.getElementById("editStartuge").value, 10) || 1;
-    coupon.antalUger = parseInt(document.getElementById("editAntaluger").value, 10) || 6;
+    coupon.antalUger = parseInt(document.getElementById("editAntaluger").value, 10) || 5;
     saveCoupon();
     renderAll();
     alert("Kuponoplysninger gemt.");
@@ -350,11 +356,11 @@
   function deleteWholeCoupon() {
     if (!confirm("Er du sikker på, at du vil slette hele kuponen og alle dens rækker?")) return;
     coupon = {
-      navn: "Ny kupon",
+      navn: "Ny 5-ugers kupon",
       koebsdato: "",
       startdato: "",
       startuge: 1,
-      antalUger: 6,
+      antalUger: 5,
       raekker: []
     };
     saveCoupon();
@@ -365,15 +371,9 @@
   function evaluateRow(row, draw) {
     let hits = 0;
     let extraHit = false;
-    const matchedNums = [];
     for (const n of row) {
-      if (draw.vindertal.includes(n)) {
-        hits++;
-        matchedNums.push(n);
-      }
-      if (n === draw.tillaegstal) {
-        extraHit = true;
-      }
+      if (draw.vindertal.includes(n)) hits++;
+      if (n === draw.tillaegstal) extraHit = true;
     }
     let category = null;
     if (hits === 7) category = "7";
@@ -383,18 +383,16 @@
     else if (hits === 4) category = "4";
 
     const prize = category && draw.gevinster ? (draw.gevinster[category] || 0) : 0;
-    return { hits, extraHit, matchedNums, category, prize };
+    return { hits, extraHit, category, prize };
   }
 
   function getFilteredDraws() {
     const mode = document.getElementById("periodeMode").value;
     if (!draws.length) return [];
-    if (mode === "seneste") {
-      return [draws[0]];
-    }
+    if (mode === "seneste") return [draws[0]];
     if (mode === "gyldighed") {
       const startW = parseInt(coupon.startuge, 10) || 1;
-      const len = parseInt(coupon.antalUger, 10) || 6;
+      const len = parseInt(coupon.antalUger, 10) || 5;
       const endW = startW + len - 1;
       return draws.filter(d => d.uge >= startW && d.uge <= endW);
     }
@@ -403,10 +401,9 @@
 
   function renderAll() {
     const startW = parseInt(coupon.startuge, 10) || 1;
-    const len = parseInt(coupon.antalUger, 10) || 6;
+    const len = parseInt(coupon.antalUger, 10) || 5;
     const endW = startW + len - 1;
 
-    // Del 1: Kuponinfo + dine rækker
     document.getElementById("couponSummary").innerHTML = `
       <div><strong>Kuponnavn</strong><span>${coupon.navn}</span></div>
       <div><strong>Købsdato</strong><span>${formatDanishDate(coupon.koebsdato)}</span></div>
@@ -429,7 +426,6 @@
       `).join("");
     }
 
-    // Del 2: Matchende rækker med kap
     const cap = parseInt(document.getElementById("matchCap").value, 10) || 5;
     const activeDraws = getFilteredDraws();
     document.getElementById("matchStatus").textContent =
@@ -454,7 +450,7 @@
           <thead>
             <tr>
               <th>Årstal</th>
-              <th>Uge &amp; Vindertal</th>
+              <th>Uge &amp; Vindertal (+ Tillæg)</th>
               <th>Din kuponrække</th>
               <th>Match</th>
               <th>Gevinst</th>
@@ -471,7 +467,9 @@
         const winBalls = m.draw.vindertal.map(n => {
           const isHit = m.row.includes(n);
           return `<span class="ball ${isHit ? "hit" : ""}">${n}</span>`;
-        }).join("") + `<span class="ball extra ${m.res.extraHit ? "hit-extra" : ""}">${m.draw.tillaegstal}</span>`;
+        }).join("") +
+          `<span class="extra-tag">+ Tillæg:</span>` +
+          `<span class="ball extra ${m.res.extraHit ? "hit-extra" : ""}">${m.draw.tillaegstal}</span>`;
 
         const rowBalls = m.row.map(n => {
           const isHit = m.draw.vindertal.includes(n);
@@ -501,7 +499,6 @@
       tableArea.innerHTML = html;
     }
 
-    // Del 3: Statistik-del
     let totalWinsCount = 0;
     let totalPrizeKr = 0;
     const freq = {};
