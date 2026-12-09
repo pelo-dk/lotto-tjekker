@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Min Lottotjekker</title>
+  <style>
+    :root {
+      --red: #d81e05;
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+    header { background: var(--red); color: white; padding: 18px 16px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    header h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.5px; }
+    .container { max-width: 720px; margin: 16px auto; padding: 0 12px; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
+    
+    /* Lottokugler */
+    .balls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+    .ball {
+      width: 38px; height: 38px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: bold; font-size: 1rem; color: #111;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #d1d5db);
+      border: 2px solid #9ca3af; box-shadow: 0 2px 3px rgba(0,0,0,0.15);
+    }
+    .ball.extra { border-color: var(--red); background: radial-gradient(circle at 30% 30%, #fff5f5, #fecaca); }
+    .ball.hit { background: #16a34a; color: white; border-color: #15803d; }
+    .ball.hit-extra { background: #f59e0b; color: white; border-color: #d97706; }
+    .ball.small { width: 30px; height: 30px; font-size: 0.85rem; }
+    .divider { font-weight: bold; color: var(--muted); margin: 0 4px; }
+
+    /* Kontroller */
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    select, input, button {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid #d1d5db; font-size: 0.95rem;
+    }
+    button { background: var(--red); color: white; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #374151; }
+    button.outline { background: transparent; color: var(--text); border: 1px solid #d1d5db; }
+    button.danger { background: #dc2626; padding: 6px 10px; font-size: 0.8rem; }
+
+    /* Rækker og resultater */
+    .row-item {
+      border-bottom: 1px solid #e5e7eb; padding: 10px 0;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .row-item:last-child { border-bottom: none; }
+    .win-badge {
+      background: var(--green-bg); color: var(--green);
+      padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.85rem;
+    }
+    .summary-box {
+      background: #f8fafc; border-left: 4px solid var(--red);
+      padding: 12px; border-radius: 6px; margin-top: 12px; font-weight: 600;
+    }
+    .grid-inputs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0; }
+    .grid-inputs input { width: 100%; text-align: center; padding: 8px 2px; font-weight: bold; }
+    .meta-inputs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .meta-inputs input { flex: 1; min-width: 120px; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎱 Min Lottotjekker</h1>
+</header>
+
+<div class="container">
+
+  <!-- SEKTION 1: VINDERTAL -->
+  <div class="card">
+    <h2>
+      <span>Trækning & Vindertal</span>
+      <select id="modeSelect" onchange="opdaterVisning()">
+        <option value="single">Tjek valgt uge</option>
+        <option value="multi5">Tjek de seneste 5 uger samlet</option>
+      </select>
+    </h2>
+
+    <div id="singleWeekControls" class="controls">
+      <select id="weekSelect" onchange="opdaterVisning()"></select>
+    </div>
+
+    <div id="winningNumbersDisplay">Indlæser vindertal...</div>
+  </div>
+
+  <!-- SEKTION 2: RESULTAT AF KUPON -->
+  <div class="card">
+    <h2>
+      <span id="kuponTitel">Min 5-ugers kupon</span>
+      <span id="totalGevinstBadge" class="win-badge" style="display:none;"></span>
+    </h2>
+    <p id="kuponPeriode" class="muted"></p>
+    <div id="resultsList"></div>
+    <div id="summaryBox" class="summary-box"></div>
+  </div>
+
+  <!-- SEKTION 3: ADMINISTRER KUPON & RÆKKER -->
+  <div class="card">
+    <h2>Rediger eller indtast ny kupon</h2>
+    <p class="muted">Dine rækker huskes automatisk i denne browser, indtil du sletter dem.</p>
+
+    <div class="meta-inputs">
+      <input type="text" id="kuponNavnInput" placeholder="Kuponnavn (f.eks. Fast 5-ugers)">
+      <input type="number" id="startUgeInput" placeholder="Startuge (f.eks. 49)">
+      <input type="number" id="antalUgerInput" value="5" min="1" max="10" placeholder="Antal uger">
+    </div>
+    <button class="secondary" onclick="gemKuponInfo()">Gem kupon-info</button>
+
+    <hr style="border:none; border-top:1px solid #e5e7eb; margin:16px 0;">
+
+    <strong>Tilføj en ny række (7 tal mellem 1 og 36):</strong>
+    <div class="grid-inputs">
+      <input type="number" min="1" max="36" class="num-in" placeholder="1">
+      <input type="number" min="1" max="36" class="num-in" placeholder="2">
+      <input type="number" min="1" max="36" class="num-in" placeholder="3">
+      <input type="number" min="1" max="36" class="num-in" placeholder="4">
+      <input type="number" min="1" max="36" class="num-in" placeholder="5">
+      <input type="number" min="1" max="36" class="num-in" placeholder="6">
+      <input type="number" min="1" max="36" class="num-in" placeholder="7">
+    </div>
+    <div class="controls">
+      <button onclick="tilfoejRaekke()">+ Tilføj række</button>
+      <button class="outline" onclick="rydAlleRaekker()">Slet hele kuponen</button>
+      <button class="outline" onclick="eksporterKupon()">Kopier kupon-kode (til iPhone/PC)</button>
+      <button class="outline" onclick="importerKupon()">Indsæt kupon-kode</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let historik = [];
+
+  // Standard test-kupon (erstattes så snart du indtaster dine egne rækker)
+  const STANDARD_DATA = {
+    navn: "Test-kupon (5 uger)",
+    startUge: 49,
+    antalUger: 5,
+    raekker: [
+      [3, 4, 12, 18, 25, 30, 34], // Giver 5 rigtige i uge 49!
+      [1, 8, 14, 19, 22, 28, 35],
+      [4, 8, 12, 18, 27, 32, 34]  // Giver 6 rigtige + tillægstal i uge 49!
+    ]
+  };
+
+  function hentGemtKupon() {
+    const gemt = localStorage.getItem("minLottoKupon");
+    return gemt ? JSON.parse(gemt) : STANDARD_DATA;
+  }
+
+  function gemKuponData(data) {
+    localStorage.setItem("minLottoKupon", JSON.stringify(data));
+    opdaterVisning();
+  }
+
+  async function init() {
+    try {
+      const res = await fetch("vindertal.json?t=" + Date.now());
+      historik = await res.json();
+    } catch (e) {
+      document.getElementById("winningNumbersDisplay").innerHTML = "Kunne ikke indlæse vindertal.json.";
+      return;
+    }
+
+    const weekSelect = document.getElementById("weekSelect");
+    historik.forEach((h, idx) => {
+      const opt = document.createElement("option");
+      opt.value = idx;
+      opt.textContent = `Uge ${h.uge} (${h.dato})`;
+      weekSelect.appendChild(opt);
+    });
+
+    const kupon = hentGemtKupon();
+    document.getElementById("kuponNavnInput").value = kupon.navn;
+    document.getElementById("startUgeInput").value = kupon.startUge;
+    document.getElementById("antalUgerInput").value = kupon.antalUger;
+
+    opdaterVisning();
+  }
+
+  function tjekRaekke(raekke, traekning) {
+    let rigtige = 0;
+    let harTillaeg = false;
+    raekke.forEach(tal => {
+      if (traekning.vindertal.includes(tal)) rigtige++;
+      if (tal === traekning.tillaegstal) harTillaeg = true;
+    });
+
+    let kategori = null;
+    if (rigtige === 7) kategori = "7";
+    else if (rigtige === 6 && harTillaeg) kategori = "6+1";
+    else if (rigtige === 6) kategori = "6";
+    else if (rigtige === 5) kategori = "5";
+    else if (rigtige === 4) kategori = "4";
+
+    const gevinst = kategori ? (traekning.gevinster[kategori] || 0) : 0;
+    return { rigtige, harTillaeg, kategori, gevinst };
+  }
+
+  function opdaterVisning() {
+    const mode = document.getElementById("modeSelect").value;
+    const kupon = hentGemtKupon();
+    document.getElementById("kuponTitel").textContent = kupon.navn;
+    document.getElementById("kuponPeriode").textContent =
+      `Gælder i ${kupon.antalUger} uger fra uge ${kupon.startUge} (${kupon.raekker.length} rækker)`;
+
+    const resultsList = document.getElementById("resultsList");
+    resultsList.innerHTML = "";
+    let samletGevinst = 0;
+
+    if (mode === "single") {
+      document.getElementById("singleWeekControls").style.display = "flex";
+      const idx = document.getElementById("weekSelect").value || 0;
+      const tr = historik[idx];
+
+      // Vis ugens vindertal
+      let ballsHtml = `<div class="balls">`;
+      tr.vindertal.forEach(t => ballsHtml += `<div class="ball">${t}</div>`);
+      ballsHtml += `<span class="divider">+</span><div class="ball extra" title="Tillægstal">${tr.tillaegstal}</div></div>`;
+      document.getElementById("winningNumbersDisplay").innerHTML = ballsHtml;
+
+      // Tjek hver række mod valgt uge
+      kupon.raekker.forEach((raekke, rIdx) => {
+        const res = tjekRaekke(raekke, tr);
+        samletGevinst += res.gevinst;
+
+        let rHtml = `<div class="row-item"><div class="balls" style="margin:0;">`;
+        raekke.forEach(tal => {
+          let cls = "ball small";
+          if (tr.vindertal.includes(tal)) cls += " hit";
+          else if (tal === tr.tillaegstal) cls += " hit-extra";
+          rHtml += `<div class="${cls}">${tal}</div>`;
+        });
+        rHtml += `</div><div>`;
+        if (res.kategori) {
+          rHtml += `<span class="win-badge">${res.kategori} rigtige: ${res.gevinst.toLocaleString("da-DK")} kr.</span> `;
+        } else {
+          rHtml += `<span class="muted">${res.rigtige} rigtige</span> `;
+        }
+        rHtml += `<button class="danger" onclick="sletRaekke(${rIdx})">Slet</button></div></div>`;
+        resultsList.innerHTML += rHtml;
+      });
+
+      document.getElementById("summaryBox").textContent =
+        `Samlet gevinst for uge ${tr.uge}: ${samletGevinst.toLocaleString("da-DK")} kr.`;
+
+    } else {
+      // Tjek de seneste 5 uger i historikken
+      document.getElementById("singleWeekControls").style.display = "none";
+      const relevanteUger = historik.slice(0, kupon.antalUger);
+      document.getElementById("winningNumbersDisplay").innerHTML =
+        `<p class="muted">Tjekker dine ${kupon.raekker.length} rækker mod de ${relevanteUger.length} nyeste uger i arkivet.</p>`;
+
+      relevanteUger.forEach(tr => {
+        let ugeGevinst = 0;
+        let vinderDetaljer = [];
+        kupon.raekker.forEach((raekke, rIdx) => {
+          const res = tjekRaekke(raekke, tr);
+          if (res.kategori) {
+            ugeGevinst += res.gevinst;
+            vinderDetaljer.push(`Række ${rIdx + 1}: ${res.kategori} rigtige (${res.gevinst.toLocaleString("da-DK")} kr.)`);
+          }
+        });
+        samletGevinst += ugeGevinst;
+
+        resultsList.innerHTML += `
+          <div class="row-item">
+            <div>
+              <strong>Uge ${tr.uge}</strong> <span class="muted">(${tr.dato})</span><br>
+              <span class="muted">${vinderDetaljer.length ? vinderDetaljer.join(" • ") : "Ingen gevinst"}</span>
+            </div>
+            <div>
+              ${ugeGevinst > 0 ? `<span class="win-badge">+${ugeGevinst.toLocaleString("da-DK")} kr.</span>` : `<span class="muted">0 kr.</span>`}
+            </div>
+          </div>`;
+      });
+
+      document.getElementById("summaryBox").textContent =
+        `Samlet gevinst på tværs af de ${relevanteUger.length} uger: ${samletGevinst.toLocaleString("da-DK")} kr.`;
+    }
+  }
+
+  function gemKuponInfo() {
+    const kupon = hentGemtKupon();
+    kupon.navn = document.getElementById("kuponNavnInput").value || "Min Lottokupon";
+    kupon.startUge = parseInt(document.getElementById("startUgeInput").value) || 1;
+    kupon.antalUger = parseInt(document.getElementById("antalUgerInput").value) || 5;
+    gemKuponData(kupon);
+    alert("Kupon-oplysninger er gemt!");
+  }
+
+  function tilfoejRaekke() {
+    const inputs = document.querySelectorAll(".num-in");
+    const tal = Array.from(inputs).map(i => parseInt(i.value)).filter(n => !isNaN(n) && n >= 1 && n <= 36);
+    const unikke = [...new Set(tal)].sort((a, b) => a - b);
+
+    if (unikke.length !== 7) {
+      alert("Du skal indtaste 7 forskellige tal mellem 1 og 36.");
+      return;
+    }
+
+    const kupon = hentGemtKupon();
+    kupon.raekker.push(unikke);
+    inputs.forEach(i => i.value = "");
+    gemKuponData(kupon);
+  }
+
+  function sletRaekke(idx) {
+    const kupon = hentGemtKupon();
+    kupon.raekker.splice(idx, 1);
+    gemKuponData(kupon);
+  }
+
+  function rydAlleRaekker() {
+    if (!confirm("Er du sikker på, at du vil slette alle rækker på kuponen?")) return;
+    const kupon = hentGemtKupon();
+    kupon.raekker = [];
+    gemKuponData(kupon);
+  }
+
+  function eksporterKupon() {
+    const kode = JSON.stringify(hentGemtKupon());
+    navigator.clipboard.writeText(kode);
+    alert("Kupon-koden er kopieret! Send den f.eks. til dig selv på mail/besked, og tryk på 'Indsæt kupon-kode' på din iPhone.");
+  }
+
+  function importerKupon() {
+    const kode = prompt("Indsæt kupon-koden her:");
+    if (!kode) return;
+    try {
+      const parsed = JSON.parse(kode);
+      if (Array.isArray(parsed.raekker)) {
+        gemKuponData(parsed);
+        alert("Kuponen er indlæst og gemt!");
+      }
+    } catch (e) {
+      alert("Ugyldig kupon-kode.");
+    }
+  }
+
+  init();
+</script>
+
+</body>
+</html>
