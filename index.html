@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Min Lottotjekker – Julekupon & Historik</title>
+  <title>Min Lottotjekker</title>
   <style>
     :root {
       --red: #c81e1e;
@@ -14,56 +14,80 @@
       --border: #d1d5db;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 48px; }
-    header { background: var(--red); color: white; padding: 18px 16px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
-    header h1 { margin: 0; font-size: 1.4rem; }
-    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
-    .container { max-width: 920px; margin: 16px auto; padding: 0 12px; }
-    .card { background: var(--card); border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-    h2 { margin: 0 0 8px; font-size: 1.15rem; }
-    .help { background: #f9fafb; border-left: 3px solid var(--red); padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; color: var(--muted); margin-bottom: 14px; }
-    .coupon-banner { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; background: #fef2f2; border: 1px solid #fecaca; padding: 12px; border-radius: 10px; margin-bottom: 14px; }
-    .coupon-banner div strong { display: block; font-size: 0.78rem; text-transform: uppercase; color: #991b1b; }
-    .coupon-banner div span { font-size: 1rem; font-weight: 700; color: var(--text); }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 56px; }
+    header { background: var(--red); color: #fff; padding: 18px 16px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    header h1 { margin: 0; font-size: 1.45rem; }
+    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.95; }
 
-    /* Kugler farvet efter højeste score (> 4 rigtige) */
+    .container { max-width: 960px; margin: 18px auto; padding: 0 12px; display: flex; flex-direction: column; gap: 18px; }
+    .part-label { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--red); margin-bottom: 4px; }
+    .card { background: var(--card); border-radius: 12px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    h3 { margin: 0 0 8px; font-size: 1.02rem; }
+
+    .help {
+      background: #f9fafb; border-left: 3px solid var(--red);
+      padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; color: var(--muted); margin-bottom: 14px;
+    }
+
+    .coupon-info-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px; background: #fef2f2; border: 1px solid #fecaca;
+      padding: 12px; border-radius: 10px; margin-bottom: 14px;
+    }
+    .coupon-info-grid div strong { display: block; font-size: 0.75rem; text-transform: uppercase; color: #991b1b; }
+    .coupon-info-grid div span { font-size: 0.98rem; font-weight: 700; }
+
+    .row-card {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 10px; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 8px; background: #fafafa;
+    }
+
     .balls { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .ball {
       width: 30px; height: 30px; border-radius: 50%;
       display: inline-flex; align-items: center; justify-content: center;
       font-weight: 700; font-size: 0.85rem; border: 2px solid #9ca3af;
-      background: #f3f4f6; color: #111827;
+      background: #fff; color: #111827;
     }
-    .ball.extra { border-style: dashed; }
-    /* Score-farver (kun aktiv når højeste score er > 4) */
-    .score-5 .ball { background: #fef08a; border-color: #ca8a04; color: #713f12; }
-    .score-6 .ball { background: #bbf7d0; border-color: #16a34a; color: #14532d; }
-    .score-6-1 .ball { background: #fed7aa; border-color: #ea580c; color: #7c2d12; }
-    .score-7 .ball { background: #fecaca; border-color: #dc2626; color: #7f1d1d; }
+    .ball.extra { border-style: dashed; border-color: var(--red); }
+    .ball.hit { background: #16a34a; border-color: #15803d; color: #fff; }
+    .ball.hit-extra { background: #ea580c; border-color: #c2410c; color: #fff; }
 
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; }
-    .b-5 { background: #fef08a; color: #713f12; }
-    .b-6 { background: #bbf7d0; color: #14532d; }
-    .b-6-1 { background: #fed7aa; color: #7c2d12; }
-    .b-7 { background: #fecaca; color: #7f1d1d; }
+    /* Farvning af vindertal-række ud fra score */
+    .win-row-5 .ball:not(.hit):not(.hit-extra) { background: #fef9c3; border-color: #ca8a04; }
+    .win-row-6 .ball:not(.hit):not(.hit-extra) { background: #dcfce7; border-color: #16a34a; }
+    .win-row-6-1 .ball:not(.hit):not(.hit-extra) { background: #ffedd5; border-color: #ea580c; }
+    .win-row-7 .ball:not(.hit):not(.hit-extra) { background: #fee2e2; border-color: #dc2626; }
+
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; background: #e5e7eb; color: #111827; }
+    .badge.good { background: #dcfce7; color: #14532d; }
 
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
     th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: middle; }
     th { background: #f9fafb; font-weight: 700; }
 
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+    label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; color: var(--text); }
     input, select, button { padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.92rem; }
-    button { background: var(--red); color: white; border: none; font-weight: 600; cursor: pointer; }
+    button { background: var(--red); color: #fff; border: none; font-weight: 600; cursor: pointer; }
     button:hover { opacity: 0.92; }
     button.secondary { background: #374151; }
-    button.outline { background: white; color: var(--text); border: 1px solid var(--border); }
-    button.danger { background: #b91c1c; padding: 6px 10px; font-size: 0.82rem; }
+    button.outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: #b91c1c; }
+    button.small { padding: 6px 10px; font-size: 0.82rem; }
 
     .grid-7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0; }
     .grid-7 input { width: 100%; text-align: center; font-weight: 700; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 10px; }
-    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-    .row-pill { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f3f4f6; gap: 8px; flex-wrap: wrap; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+
+    .bottom-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 14px; }
+    .sub-box { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; background: #fafafa; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .stat-item { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px; }
+    .stat-item strong { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .stat-item span { font-size: 1.05rem; font-weight: 700; }
     .muted { color: var(--muted); font-size: 0.86rem; }
   </style>
 </head>
@@ -71,134 +95,154 @@
 
 <header>
   <h1>Min Lottotjekker</h1>
-  <p>Oversigt over din kupon, gevinster over 4 rigtige og historik på tværs af årgange</p>
+  <p>1) Dine rækker øverst &bull; 2) Matchende rækker i midten &bull; 3) Opret/slet, statistik og backup nederst</p>
 </header>
 
 <div class="container">
 
-  <!-- FORSIDE: KUPONOVERSIGT -->
-  <div class="card">
-    <h2>Aktiv kupon på forsiden</h2>
-    <div class="help">
-      Her ser du oplysningerne om din aktive kupon. Startdatoen for første trækning samt kuponens købsdato og varighed vises direkte her på forsiden.
-    </div>
-    <div class="coupon-banner" id="couponBanner"></div>
-
-    <div class="controls">
-      <label class="muted"><strong>Filtrér trækninger:</strong></label>
-      <select id="aarFilter" onchange="opdaterAlt()">
-        <option value="alle">Alle årgange i hukommelsen</option>
-      </select>
-      <select id="periodeFilter" onchange="opdaterAlt()">
-        <option value="alle">Alle indlæste uger</option>
-        <option value="kupon6">Kun kuponens 6 uger (fra startuge)</option>
-      </select>
-    </div>
-    <div id="hukommelseStatus" class="muted"></div>
-  </div>
-
-  <!-- TABEL: KUN SCORE > 4 RIGTIGE -->
-  <div class="card">
-    <h2>Trækninger med højeste score større end 4 rigtige</h2>
-    <div class="help">
-      Tabellen viser årstal forrest og ugenummer foran vindertallene. Vindertallene er farvet efter den højeste score opnået på dine rækker i trækningen (5, 6, 6+1 eller 7 rigtige). Trækninger med højst 4 rigtige vises ikke i denne tabel.
-    </div>
-    <div id="tabelContainer"></div>
-  </div>
-
-  <!-- KUPON & RÆKKER -->
-  <div class="card">
-    <h2>Rediger kupon og rækker</h2>
-    <div class="help">
-      1) Udfyld kuponens oplysninger (navn, købsdato, første trækningsdato, startuge og antal uger) og klik <strong>Gem kuponoplysninger</strong>.<br>
-      2) Indtast 7 forskellige tal (1–36) i felterne herunder og klik <strong>+ Tilføj række</strong>. Dine data gemmes i browserens hukommelse.
-    </div>
-
-    <div class="form-grid">
-      <label>Kuponnavn
-        <input type="text" id="inpNavn">
-      </label>
-      <label>Købsdato
-        <input type="date" id="inpKoebsdato">
-      </label>
-      <label>Startdato (1. trækning)
-        <input type="date" id="inpStartdato">
-      </label>
-      <label>Startuge (uge-nr.)
-        <input type="number" id="inpStartuge" min="1" max="53">
-      </label>
-      <label>Antal uger
-        <input type="number" id="inpAntaluger" min="1" max="52">
-      </label>
-    </div>
-    <div class="controls">
-      <button class="secondary" onclick="gemKuponInfo()">Gem kuponoplysninger</button>
-      <button class="outline" onclick="downloadBackup()">Gem backup-fil (.json)</button>
-      <button class="outline" onclick="document.getElementById('backupFile').click()">Indlæs backup-fil</button>
-      <input type="file" id="backupFile" accept=".json" style="display:none" onchange="indlaesBackup(event)">
-    </div>
-
-    <hr style="border:none; border-top:1px solid #e5e7eb; margin:14px 0;">
-
-    <strong>Ny række (7 forskellige tal mellem 1 og 36):</strong>
-    <div class="grid-7">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-      <input type="number" min="1" max="36" class="r-tal">
-    </div>
-    <div class="controls">
-      <button onclick="tilfoejRaekke()">+ Tilføj række</button>
-      <button class="outline" onclick="sletAlleRaekker()">Slet alle rækker</button>
-    </div>
-
-    <div id="raekkeListe" style="margin-top:12px;"></div>
-  </div>
-
-  <!-- ÅRGANG / TIDSINTERVAL I HUKOMMELSEN -->
-  <div class="card">
-    <h2>Årgang eller tidsinterval i programmets hukommelse</h2>
-    <div class="help">
-      Programmet indlæser trækninger fra <code>vindertal.json</code> og gemmer dem i browserens hukommelse. Her kan du også indlæse en JSON-fil med en hel årgang eller et tidsinterval direkte i hukommelsen (eller tilføje en enkelt trækning).
-    </div>
-    <div class="controls">
-      <button class="outline" onclick="document.getElementById('historikFile').click()">Indlæs årgang / tidsinterval (.json)</button>
-      <input type="file" id="historikFile" accept=".json" style="display:none" onchange="indlaesHistorikFil(event)">
-      <button class="outline" onclick="nulstilFraServer()">Genindlæs fra vindertal.json</button>
-    </div>
-
-    <details style="margin-top:10px;">
-      <summary style="cursor:pointer; font-weight:600;">Tilføj eller erstat en trækning manuelt</summary>
-      <div class="form-grid" style="margin-top:10px;">
-        <label>Årstal <input type="number" id="trAar" value="2026"></label>
-        <label>Ugenummer <input type="number" id="trUge" min="1" max="53" value="50"></label>
-        <label>Dato <input type="text" id="trDato" placeholder="12. december 2026"></label>
-        <label>Tillægstal (1–36) <input type="number" id="trTillaeg" min="1" max="36"></label>
+  <!-- DEL 1 (ØVERST): KUPON & DINE RÆKKER -->
+  <section>
+    <div class="part-label">Del 1 &bull; Øverst: Kuponoversigt &amp; Dine rækker</div>
+    <div class="card">
+      <h2>Mine kuponrækker</h2>
+      <div class="help">
+        Øverst ser du din aktive kupons stamdata (inkl. købsdato, startdato for første trækning og gyldighedsperiode) samt alle rækker, der pt. ligger på kuponen.
       </div>
-      <label class="muted"><strong>7 vindertal (1–36):</strong></label>
+      <div class="coupon-info-grid" id="couponSummary"></div>
+      <div id="myRowsList"></div>
+    </div>
+  </section>
+
+  <!-- DEL 2 (MIDTEN): MATCHENDE RÆKKER -->
+  <section>
+    <div class="part-label">Del 2 &bull; Midten: Matchende rækker &amp; valgfri match-grænse</div>
+    <div class="card">
+      <h2>Matchende rækker</h2>
+      <div class="help">
+        Vælg <strong>periode</strong> (hele kuponens gyldighedsperiode på f.eks. 5–6 uger, kun den seneste trækning, eller alle indlæste trækninger) og vælg <strong>kap / mindste antal match</strong> (f.eks. mindst 5 rigtige, eller 1–7 rigtige). Tabellen viser <strong>Årstal</strong> forrest og <strong>Uge</strong> foran vindertallene.
+      </div>
+
+      <div class="controls">
+        <label class="inline">
+          Periode:
+          <select id="periodeMode" onchange="renderAll()">
+            <option value="gyldighed">Kuponens gyldighedsperiode (5/6 uger)</option>
+            <option value="seneste">Kun seneste trækning</option>
+            <option value="alle">Alle indlæste trækninger i hukommelsen</option>
+          </select>
+        </label>
+
+        <label class="inline">
+          Kap (mindst antal match):
+          <select id="matchCap" onchange="renderAll()">
+            <option value="5" selected>Mindst 5 rigtige (&gt; 4)</option>
+            <option value="1">Mindst 1 rigtigt</option>
+            <option value="2">Mindst 2 rigtige</option>
+            <option value="3">Mindst 3 rigtige</option>
+            <option value="4">Mindst 4 rigtige</option>
+            <option value="6">Mindst 6 rigtige</option>
+            <option value="7">7 rigtige</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="matchStatus" class="muted"></div>
+      <div id="matchesTableArea"></div>
+    </div>
+  </section>
+
+  <!-- DEL 3 (NEDERST): TILFØJ/SLET, STATISTIK-DEL OG BACKUP-DEL -->
+  <section>
+    <div class="part-label">Del 3 &bull; Nederst: Udvid/slet kupon, Statistik og Backup</div>
+    <div class="card">
+      <h2>Udvid med ny kuponrække eller slet kupon</h2>
+      <div class="help">
+        Her kan du tilføje en ny 7-tals række til kuponen, opdatere kuponens datoer/ugeantal eller slette hele kuponen.
+      </div>
+
+      <strong>Ny kuponrække (7 forskellige tal mellem 1 og 36):</strong>
       <div class="grid-7">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
-        <input type="number" min="1" max="36" class="v-tal">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
+        <input type="number" min="1" max="36" class="new-row-num">
       </div>
-      <button class="secondary" onclick="gemManuelTraekning()">Gem trækning i hukommelse</button>
-    </details>
-  </div>
+      <div class="controls">
+        <button onclick="addRow()">+ Tilføj kuponrække</button>
+        <button class="danger" onclick="deleteWholeCoupon()">Slet kuponen helt</button>
+      </div>
+
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer; font-weight:700;">Redigér kuponens navn, købsdato, startdato og ugeantal</summary>
+        <div class="form-grid" style="margin-top:10px;">
+          <label>Kuponnavn <input type="text" id="editNavn"></label>
+          <label>Købsdato <input type="date" id="editKoebsdato"></label>
+          <label>Startdato (1. trækning) <input type="date" id="editStartdato"></label>
+          <label>Startuge <input type="number" id="editStartuge" min="1" max="53"></label>
+          <label>Antal uger <input type="number" id="editAntaluger" min="1" max="52"></label>
+        </div>
+        <button class="secondary" onclick="saveCouponMeta()">Gem kuponoplysninger</button>
+      </details>
+
+      <!-- TYDELIGT ADSKILT STATISTIK-DEL & BACKUP-DEL -->
+      <div class="bottom-split">
+        <!-- STATISTIK-DEL -->
+        <div class="sub-box">
+          <h3>Statistik-del</h3>
+          <p class="muted">Oversigt over trækninger i hukommelsen og match på dine rækker.</p>
+          <div class="stat-grid" id="statsGrid"></div>
+          <div id="topNumbersInfo" class="muted" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- BACKUP-DEL -->
+        <div class="sub-box">
+          <h3>Backup-del &amp; Trækningsdata</h3>
+          <p class="muted">Gem/indlæs backup af din kupon eller indlæs trækninger/årgang i hukommelsen.</p>
+          <div class="controls">
+            <button class="outline small" onclick="exportBackup()">Gem backup-fil (.json)</button>
+            <button class="outline small" onclick="document.getElementById('backupInput').click()">Indlæs backup-fil</button>
+            <input type="file" id="backupInput" accept=".json" style="display:none" onchange="importBackup(event)">
+          </div>
+          <div class="controls">
+            <button class="outline small" onclick="document.getElementById('drawsInput').click()">Indlæs trækninger / årgang (.json)</button>
+            <input type="file" id="drawsInput" accept=".json" style="display:none" onchange="importDraws(event)">
+            <button class="outline small" onclick="reloadFromServer()">Genindlæs vindertal.json</button>
+          </div>
+
+          <details style="margin-top:8px;">
+            <summary style="cursor:pointer; font-weight:600; font-size:0.9rem;">Tilføj trækning manuelt</summary>
+            <div class="form-grid" style="margin-top:8px;">
+              <label>Årstal <input type="number" id="mAar" value="2026"></label>
+              <label>Uge <input type="number" id="mUge" min="1" max="53" value="49"></label>
+              <label>Dato <input type="text" id="mDato" placeholder="5. december 2026"></label>
+              <label>Tillægstal <input type="number" id="mTillaeg" min="1" max="36"></label>
+            </div>
+            <div class="grid-7">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+              <input type="number" min="1" max="36" class="m-v">
+            </div>
+            <button class="secondary small" onclick="addManualDraw()">Gem trækning</button>
+          </details>
+        </div>
+      </div>
+    </div>
+  </section>
 
 </div>
 
 <script>
-  const LAGER_KUPON = "lotto_kupon_v2";
-  const LAGER_TRAEKNINGER = "lotto_traekninger_v2";
+  const KEY_COUPON = "lottotjekker_kupon_v3";
+  const KEY_DRAWS = "lottotjekker_traekninger_v3";
 
-  const STANDARD_KUPON = {
+  const DEFAULT_COUPON = {
     navn: "Julekupon",
     koebsdato: "2026-12-09",
     startdato: "2026-12-12",
@@ -209,249 +253,284 @@
     ]
   };
 
-  let kupon = hentKupon();
-  let traekninger = [];
+  let coupon = loadCoupon();
+  let draws = [];
 
-  function hentKupon() {
-    const raw = localStorage.getItem(LAGER_KUPON);
-    return raw ? { ...STANDARD_KUPON, ...JSON.parse(raw) } : { ...STANDARD_KUPON };
+  function loadCoupon() {
+    const raw = localStorage.getItem(KEY_COUPON);
+    return raw ? { ...DEFAULT_COUPON, ...JSON.parse(raw) } : { ...DEFAULT_COUPON, raekker: [...DEFAULT_COUPON.raekker] };
   }
 
-  function gemKuponTilLager() {
-    localStorage.setItem(LAGER_KUPON, JSON.stringify(kupon));
+  function saveCoupon() {
+    localStorage.setItem(KEY_COUPON, JSON.stringify(coupon));
   }
 
-  function gemTraekningerTilLager() {
-    localStorage.setItem(LAGER_TRAEKNINGER, JSON.stringify(traekninger));
+  function saveDraws() {
+    localStorage.setItem(KEY_DRAWS, JSON.stringify(draws));
   }
 
-  function formaterDatoDansk(isoStr) {
-    if (!isoStr) return "Ikke angivet";
-    const [y, m, d] = isoStr.split("-");
-    if (!y || !m || !d) return isoStr;
-    return `${parseInt(d, 10)}. ${maanedNavn(parseInt(m, 10))} ${y}`;
-  }
-
-  function maanedNavn(m) {
-    const navne = ["", "januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
-    return navne[m] || "";
+  function formatDanishDate(iso) {
+    if (!iso) return "Ikke angivet";
+    const parts = iso.split("-");
+    if (parts.length !== 3) return iso;
+    const months = ["", "januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+    return `${parseInt(parts[2], 10)}. ${months[parseInt(parts[1], 10)] || ""} ${parts[0]}`;
   }
 
   async function init() {
-    const gemte = localStorage.getItem(LAGER_TRAEKNINGER);
-    if (gemte) {
-      traekninger = JSON.parse(gemte);
+    const storedDraws = localStorage.getItem(KEY_DRAWS);
+    if (storedDraws) {
+      draws = JSON.parse(storedDraws);
     } else {
-      await nulstilFraServer(true);
+      await reloadFromServer(true);
     }
-    udfyldKuponFormular();
-    opdaterAarFilter();
-    opdaterAlt();
+    syncCouponForm();
+    renderAll();
   }
 
-  async function nulstilFraServer(stilhed = false) {
+  async function reloadFromServer(silent = false) {
     try {
       const res = await fetch("vindertal.json?t=" + Date.now());
       const data = await res.json();
-      traekninger = Array.isArray(data) ? data : [];
-      sorteringTraekninger();
-      gemTraekningerTilLager();
-      opdaterAarFilter();
-      opdaterAlt();
-      if (!stilhed) alert("Trækninger indlæst fra vindertal.json til hukommelsen.");
-    } catch (e) {
-      if (!stilhed) alert("Kunne ikke læse vindertal.json.");
+      draws = Array.isArray(data) ? data : [];
+      sortDraws();
+      saveDraws();
+      renderAll();
+      if (!silent) alert("Trækninger indlæst fra vindertal.json.");
+    } catch {
+      if (!silent) alert("Kunne ikke hente vindertal.json.");
     }
   }
 
-  function sorteringTraekninger() {
-    traekninger.sort((a, b) => (b.aar - a.aar) || (b.uge - a.uge));
+  function sortDraws() {
+    draws.sort((a, b) => (b.aar - a.aar) || (b.uge - a.uge));
   }
 
-  function udfyldKuponFormular() {
-    document.getElementById("inpNavn").value = kupon.navn || "";
-    document.getElementById("inpKoebsdato").value = kupon.koebsdato || "";
-    document.getElementById("inpStartdato").value = kupon.startdato || "";
-    document.getElementById("inpStartuge").value = kupon.startuge || 50;
-    document.getElementById("inpAntaluger").value = kupon.antalUger || 6;
+  function syncCouponForm() {
+    document.getElementById("editNavn").value = coupon.navn || "";
+    document.getElementById("editKoebsdato").value = coupon.koebsdato || "";
+    document.getElementById("editStartdato").value = coupon.startdato || "";
+    document.getElementById("editStartuge").value = coupon.startuge || 50;
+    document.getElementById("editAntaluger").value = coupon.antalUger || 6;
   }
 
-  function gemKuponInfo() {
-    kupon.navn = document.getElementById("inpNavn").value.trim() || "Julekupon";
-    kupon.koebsdato = document.getElementById("inpKoebsdato").value;
-    kupon.startdato = document.getElementById("inpStartdato").value;
-    kupon.startuge = parseInt(document.getElementById("inpStartuge").value, 10) || 1;
-    kupon.antalUger = parseInt(document.getElementById("inpAntaluger").value, 10) || 6;
-    gemKuponTilLager();
-    opdaterAlt();
-    alert("Kuponoplysninger er gemt.");
+  function saveCouponMeta() {
+    coupon.navn = document.getElementById("editNavn").value.trim() || "Julekupon";
+    coupon.koebsdato = document.getElementById("editKoebsdato").value;
+    coupon.startdato = document.getElementById("editStartdato").value;
+    coupon.startuge = parseInt(document.getElementById("editStartuge").value, 10) || 1;
+    coupon.antalUger = parseInt(document.getElementById("editAntaluger").value, 10) || 6;
+    saveCoupon();
+    renderAll();
+    alert("Kuponoplysninger gemt.");
   }
 
-  function tilfoejRaekke() {
-    const inputs = document.querySelectorAll(".r-tal");
-    const tal = Array.from(inputs)
+  function addRow() {
+    const inputs = document.querySelectorAll(".new-row-num");
+    const nums = Array.from(inputs)
       .map(i => parseInt(i.value, 10))
       .filter(n => !isNaN(n) && n >= 1 && n <= 36);
-    const unikke = [...new Set(tal)].sort((a, b) => a - b);
-    if (unikke.length !== 7) {
-      alert("Du skal indtaste 7 forskellige tal mellem 1 og 36.");
+    const unique = [...new Set(nums)].sort((a, b) => a - b);
+    if (unique.length !== 7) {
+      alert("Indtast 7 forskellige tal mellem 1 og 36.");
       return;
     }
-    kupon.raekker.push(unikke);
+    coupon.raekker.push(unique);
     inputs.forEach(i => i.value = "");
-    gemKuponTilLager();
-    opdaterAlt();
+    saveCoupon();
+    renderAll();
   }
 
-  function sletRaekke(idx) {
-    kupon.raekker.splice(idx, 1);
-    gemKuponTilLager();
-    opdaterAlt();
+  function deleteRow(idx) {
+    coupon.raekker.splice(idx, 1);
+    saveCoupon();
+    renderAll();
   }
 
-  function sletAlleRaekker() {
-    if (!confirm("Vil du slette alle rækker på kuponen?")) return;
-    kupon.raekker = [];
-    gemKuponTilLager();
-    opdaterAlt();
+  function deleteWholeCoupon() {
+    if (!confirm("Er du sikker på, at du vil slette hele kuponen og alle dens rækker?")) return;
+    coupon = {
+      navn: "Ny kupon",
+      koebsdato: "",
+      startdato: "",
+      startuge: 1,
+      antalUger: 6,
+      raekker: []
+    };
+    saveCoupon();
+    syncCouponForm();
+    renderAll();
   }
 
-  function scoreRaekke(raekke, tr) {
-    let rigtige = 0;
-    let harTillaeg = false;
-    for (const t of raekke) {
-      if (tr.vindertal.includes(t)) rigtige++;
-      if (t === tr.tillaegstal) harTillaeg = true;
+  function evaluateRow(row, draw) {
+    let hits = 0;
+    let extraHit = false;
+    const matchedNums = [];
+    for (const n of row) {
+      if (draw.vindertal.includes(n)) {
+        hits++;
+        matchedNums.push(n);
+      }
+      if (n === draw.tillaegstal) {
+        extraHit = true;
+      }
     }
-    let kategori = null;
-    let rang = 0;
-    if (rigtige === 7) { kategori = "7"; rang = 4; }
-    else if (rigtige === 6 && harTillaeg) { kategori = "6+1"; rang = 3; }
-    else if (rigtige === 6) { kategori = "6"; rang = 2; }
-    else if (rigtige === 5) { kategori = "5"; rang = 1; }
-    const gevinst = kategori && tr.gevinster ? (tr.gevinster[kategori] || 0) : 0;
-    return { rigtige, harTillaeg, kategori, rang, gevinst };
+    let category = null;
+    if (hits === 7) category = "7";
+    else if (hits === 6 && extraHit) category = "6+1";
+    else if (hits === 6) category = "6";
+    else if (hits === 5) category = "5";
+    else if (hits === 4) category = "4";
+
+    const prize = category && draw.gevinster ? (draw.gevinster[category] || 0) : 0;
+    return { hits, extraHit, matchedNums, category, prize };
   }
 
-  function opdaterAarFilter() {
-    const sel = document.getElementById("aarFilter");
-    const nuvaerende = sel.value;
-    const aarListe = [...new Set(traekninger.map(t => t.aar))].sort((a, b) => b - a);
-    sel.innerHTML = `<option value="alle">Alle årgange i hukommelsen</option>`;
-    for (const aar of aarListe) {
-      const opt = document.createElement("option");
-      opt.value = aar;
-      opt.textContent = `Årgang ${aar}`;
-      sel.appendChild(opt);
+  function getFilteredDraws() {
+    const mode = document.getElementById("periodeMode").value;
+    if (!draws.length) return [];
+    if (mode === "seneste") {
+      return [draws[0]];
     }
-    if ([...sel.options].some(o => o.value === nuvaerende)) sel.value = nuvaerende;
+    if (mode === "gyldighed") {
+      const startW = parseInt(coupon.startuge, 10) || 1;
+      const len = parseInt(coupon.antalUger, 10) || 6;
+      const endW = startW + len - 1;
+      return draws.filter(d => d.uge >= startW && d.uge <= endW);
+    }
+    return [...draws];
   }
 
-  function opdaterAlt() {
-    // 1. Forside-banner
-    const slutUge = (kupon.startuge || 1) + (kupon.antalUger || 6) - 1;
-    document.getElementById("couponBanner").innerHTML = `
-      <div><strong>Kupon</strong><span>${kupon.navn}</span></div>
-      <div><strong>Købsdato</strong><span>${formaterDatoDansk(kupon.koebsdato)}</span></div>
-      <div><strong>Startdato (1. trækning)</strong><span>${formaterDatoDansk(kupon.startdato)}</span></div>
-      <div><strong>Varighed</strong><span>${kupon.antalUger} uger (uge ${kupon.startuge}–${slutUge})</span></div>
+  function renderAll() {
+    const startW = parseInt(coupon.startuge, 10) || 1;
+    const len = parseInt(coupon.antalUger, 10) || 6;
+    const endW = startW + len - 1;
+
+    // Del 1: Kuponinfo + dine rækker
+    document.getElementById("couponSummary").innerHTML = `
+      <div><strong>Kuponnavn</strong><span>${coupon.navn}</span></div>
+      <div><strong>Købsdato</strong><span>${formatDanishDate(coupon.koebsdato)}</span></div>
+      <div><strong>Startdato (1. trækning)</strong><span>${formatDanishDate(coupon.startdato)}</span></div>
+      <div><strong>Gyldighedsperiode</strong><span>${len} uger (uge ${startW}–${endW})</span></div>
     `;
 
-    // 2. Filtrér trækninger
-    const valgtAar = document.getElementById("aarFilter").value;
-    const periode = document.getElementById("periodeFilter").value;
-    let liste = [...traekninger];
-    if (valgtAar !== "alle") {
-      liste = liste.filter(t => String(t.aar) === String(valgtAar));
+    const rowsEl = document.getElementById("myRowsList");
+    if (!coupon.raekker.length) {
+      rowsEl.innerHTML = `<p class="muted">Der er ingen rækker på kuponen lige nu. Tilføj rækker nederst i Del 3.</p>`;
+    } else {
+      rowsEl.innerHTML = coupon.raekker.map((r, idx) => `
+        <div class="row-card">
+          <div>
+            <strong style="margin-right:8px;">Række ${idx + 1}:</strong>
+            <span class="balls">${r.map(n => `<span class="ball">${n}</span>`).join("")}</span>
+          </div>
+          <button class="danger small" onclick="deleteRow(${idx})">Slet række</button>
+        </div>
+      `).join("");
     }
-    if (periode === "kupon6") {
-      const start = parseInt(kupon.startuge, 10) || 1;
-      const slut = start + (parseInt(kupon.antalUger, 10) || 6) - 1;
-      liste = liste.filter(t => t.uge >= start && t.uge <= slut);
-    }
 
-    document.getElementById("hukommelseStatus").textContent =
-      `Der ligger ${traekninger.length} trækninger i hukommelsen og ${kupon.raekker.length} rækker på kuponen.`;
+    // Del 2: Matchende rækker med kap
+    const cap = parseInt(document.getElementById("matchCap").value, 10) || 5;
+    const activeDraws = getFilteredDraws();
+    document.getElementById("matchStatus").textContent =
+      `Viser rækker med mindst ${cap} rigtige på tværs af ${activeDraws.length} valgte trækning(er) (${draws.length} i alt i hukommelsen).`;
 
-    // 3. Tabel: kun højeste score > 4 rigtige (rang >= 1)
-    const rækkerMedGejvnstOver4 = [];
-    for (const tr of liste) {
-      let hoejesteRang = 0;
-      let hoejesteKategori = null;
-      let samletGevinst = 0;
-
-      for (const r of kupon.raekker) {
-        const res = scoreRaekke(r, tr);
-        if (res.rang > 0) {
-          samletGevinst += res.gevinst;
-          if (res.rang > hoejesteRang) {
-            hoejesteRang = res.rang;
-            hoejesteKategori = res.kategori;
-          }
+    const matchEntries = [];
+    for (const d of activeDraws) {
+      coupon.raekker.forEach((r, rIdx) => {
+        const res = evaluateRow(r, d);
+        if (res.hits >= cap) {
+          matchEntries.push({ draw: d, rowIndex: rIdx + 1, row: r, res });
         }
-      }
-      if (hoejesteRang > 0) {
-        rækkerMedGejvnstOver4.push({ tr, hoejesteRang, hoejesteKategori, samletGevinst });
-      }
+      });
     }
 
-    const tabelDiv = document.getElementById("tabelContainer");
-    if (!rækkerMedGejvnstOver4.length) {
-      tabelDiv.innerHTML = `<p class="muted">Ingen trækninger med score over 4 rigtige for det valgte udvalg (${liste.length} trækninger tjekket).</p>`;
+    const tableArea = document.getElementById("matchesTableArea");
+    if (!matchEntries.length) {
+      tableArea.innerHTML = `<p class="muted">Ingen rækker opnåede mindst ${cap} rigtige i den valgte periode.</p>`;
     } else {
       let html = `
         <table>
           <thead>
             <tr>
               <th>Årstal</th>
-              <th>Uge</th>
-              <th>Vindertal &amp; tillægstal</th>
-              <th>Højeste score</th>
+              <th>Uge &amp; Vindertal</th>
+              <th>Din kuponrække</th>
+              <th>Match</th>
               <th>Gevinst</th>
             </tr>
           </thead>
           <tbody>
       `;
-      for (const item of rækkerMedGejvnstOver4) {
-        const clsMap = { 1: "score-5", 2: "score-6", 3: "score-6-1", 4: "score-7" };
-        const badgeMap = { 1: "b-5", 2: "b-6", 3: "b-6-1", 4: "b-7" };
-        const balls = item.tr.vindertal.map(n => `<span class="ball">${n}</span>`).join("") +
-          `<span class="ball extra">${item.tr.tillaegstal}</span>`;
+      for (const m of matchEntries) {
+        const scoreCls = m.res.category === "7" ? "win-row-7"
+          : m.res.category === "6+1" ? "win-row-6-1"
+          : m.res.category === "6" ? "win-row-6"
+          : m.res.category === "5" ? "win-row-5" : "";
+
+        const winBalls = m.draw.vindertal.map(n => {
+          const isHit = m.row.includes(n);
+          return `<span class="ball ${isHit ? "hit" : ""}">${n}</span>`;
+        }).join("") + `<span class="ball extra ${m.res.extraHit ? "hit-extra" : ""}">${m.draw.tillaegstal}</span>`;
+
+        const rowBalls = m.row.map(n => {
+          const isHit = m.draw.vindertal.includes(n);
+          const isEx = n === m.draw.tillaegstal;
+          return `<span class="ball ${isHit ? "hit" : (isEx ? "hit-extra" : "")}">${n}</span>`;
+        }).join("");
 
         html += `
           <tr>
-            <td><strong>${item.tr.aar}</strong></td>
-            <td><strong>Uge ${item.tr.uge}</strong><div class="muted">${item.tr.dato || ""}</div></td>
-            <td><div class="balls ${clsMap[item.hoejesteRang]}">${balls}</div></td>
-            <td><span class="badge ${badgeMap[item.hoejesteRang]}">${item.hoejesteKategori} rigtige</span></td>
-            <td><strong>${item.samletGevinst.toLocaleString("da-DK")} kr.</strong></td>
+            <td><strong>${m.draw.aar}</strong></td>
+            <td>
+              <div style="margin-bottom:4px;"><strong>Uge ${m.draw.uge}</strong> <span class="muted">(${m.draw.dato || ""})</span></div>
+              <div class="balls ${scoreCls}">${winBalls}</div>
+            </td>
+            <td>
+              <div class="muted" style="margin-bottom:4px;">Række ${m.rowIndex}</div>
+              <div class="balls">${rowBalls}</div>
+            </td>
+            <td>
+              <span class="badge good">${m.res.hits} rigtige${m.res.extraHit ? " + tillæg" : ""}</span>
+            </td>
+            <td><strong>${m.res.prize.toLocaleString("da-DK")} kr.</strong></td>
           </tr>
         `;
       }
       html += `</tbody></table>`;
-      tabelDiv.innerHTML = html;
+      tableArea.innerHTML = html;
     }
 
-    // 4. Række-liste
-    const rListe = document.getElementById("raekkeListe");
-    if (!kupon.raekker.length) {
-      rListe.innerHTML = `<p class="muted">Ingen rækker tilføjet endnu.</p>`;
-    } else {
-      rListe.innerHTML = kupon.raekker.map((r, idx) => `
-        <div class="row-pill">
-          <div>
-            <strong style="margin-right:8px;">Række ${idx + 1}:</strong>
-            <span class="balls">${r.map(n => `<span class="ball">${n}</span>`).join("")}</span>
-          </div>
-          <button class="danger" onclick="sletRaekke(${idx})">Slet</button>
-        </div>
-      `).join("");
+    // Del 3: Statistik-del
+    let totalWinsCount = 0;
+    let totalPrizeKr = 0;
+    const freq = {};
+    for (const d of draws) {
+      for (const n of d.vindertal) freq[n] = (freq[n] || 0) + 1;
+      for (const r of coupon.raekker) {
+        const res = evaluateRow(r, d);
+        if (res.category) {
+          totalWinsCount++;
+          totalPrizeKr += res.prize;
+        }
+      }
     }
+
+    document.getElementById("statsGrid").innerHTML = `
+      <div class="stat-item"><strong>Trækninger i hukommelse</strong><span>${draws.length}</span></div>
+      <div class="stat-item"><strong>Antal rækker</strong><span>${coupon.raekker.length}</span></div>
+      <div class="stat-item"><strong>Gevinst-match (4+ rigtige)</strong><span>${totalWinsCount}</span></div>
+      <div class="stat-item"><strong>Samlet beregnet gevinst</strong><span>${totalPrizeKr.toLocaleString("da-DK")} kr.</span></div>
+    `;
+
+    const topSorted = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    document.getElementById("topNumbersInfo").textContent = topSorted.length
+      ? "Hyppigste vindertal i arkivet: " + topSorted.map(([num, cnt]) => `${num} (${cnt}×)`).join(", ")
+      : "Ingen trækninger i arkivet til statistik endnu.";
   }
 
-  function downloadBackup() {
-    const payload = { kupon, traekninger };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify({ coupon, draws }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -460,93 +539,90 @@
     URL.revokeObjectURL(url);
   }
 
-  function indlaesBackup(ev) {
+  function importBackup(ev) {
     const file = ev.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = e => {
       try {
         const data = JSON.parse(e.target.result);
-        if (data.kupon) {
-          kupon = { ...STANDARD_KUPON, ...data.kupon };
-          gemKuponTilLager();
-          udfyldKuponFormular();
+        if (data.coupon) {
+          coupon = { ...DEFAULT_COUPON, ...data.coupon };
+          saveCoupon();
+          syncCouponForm();
         }
-        if (Array.isArray(data.traekninger)) {
-          traekninger = data.traekninger;
-          sorteringTraekninger();
-          gemTraekningerTilLager();
-          opdaterAarFilter();
+        if (Array.isArray(data.draws)) {
+          draws = data.draws;
+          sortDraws();
+          saveDraws();
         }
-        opdaterAlt();
-        alert("Backup indlæst i hukommelsen.");
+        renderAll();
+        alert("Backup indlæst.");
       } catch {
-        alert("Kunne ikke læse backup-filen.");
+        alert("Ugyldig backup-fil.");
       }
     };
     reader.readAsText(file);
   }
 
-  function indlaesHistorikFil(ev) {
+  function importDraws(ev) {
     const file = ev.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = e => {
       try {
         const data = JSON.parse(e.target.result);
-        const nye = Array.isArray(data) ? data : (data.traekninger || []);
-        if (!Array.isArray(nye) || !nye.length) {
-          alert("Filen indeholder ingen gyldige trækninger.");
+        const incoming = Array.isArray(data) ? data : (data.draws || data.traekninger || []);
+        if (!Array.isArray(incoming) || !incoming.length) {
+          alert("Ingen trækninger fundet i filen.");
           return;
         }
         const map = new Map();
-        for (const t of [...traekninger, ...nye]) {
-          map.set(`${t.aar}-${t.uge}`, t);
+        for (const item of [...draws, ...incoming]) {
+          map.set(`${item.aar}-${item.uge}`, item);
         }
-        traekninger = Array.from(map.values());
-        sorteringTraekninger();
-        gemTraekningerTilLager();
-        opdaterAarFilter();
-        opdaterAlt();
-        alert(`Indlæste ${nye.length} trækninger i hukommelsen (i alt ${traekninger.length}).`);
+        draws = Array.from(map.values());
+        sortDraws();
+        saveDraws();
+        renderAll();
+        alert(`Indlæste ${incoming.length} trækninger (i alt ${draws.length} i hukommelsen).`);
       } catch {
-        alert("Ugyldig JSON-fil for årgang/tidsinterval.");
+        alert("Kunne ikke læse JSON-filen med trækninger.");
       }
     };
     reader.readAsText(file);
   }
 
-  function gemManuelTraekning() {
-    const aar = parseInt(document.getElementById("trAar").value, 10);
-    const uge = parseInt(document.getElementById("trUge").value, 10);
-    const dato = document.getElementById("trDato").value.trim();
-    const tillaegstal = parseInt(document.getElementById("trTillaeg").value, 10);
-    const vindertal = Array.from(document.querySelectorAll(".v-tal"))
+  function addManualDraw() {
+    const aar = parseInt(document.getElementById("mAar").value, 10);
+    const uge = parseInt(document.getElementById("mUge").value, 10);
+    const dato = document.getElementById("mDato").value.trim();
+    const tillaegstal = parseInt(document.getElementById("mTillaeg").value, 10);
+    const nums = Array.from(document.querySelectorAll(".m-v"))
       .map(i => parseInt(i.value, 10))
       .filter(n => !isNaN(n) && n >= 1 && n <= 36);
-    const unikkeVindertal = [...new Set(vindertal)].sort((a, b) => a - b);
+    const unique = [...new Set(nums)].sort((a, b) => a - b);
 
-    if (!aar || !uge || unikkeVindertal.length !== 7 || isNaN(tillaegstal) || tillaegstal < 1 || tillaegstal > 36) {
-      alert("Udfyld årstal, ugenummer, 7 forskellige vindertal (1–36) og et tillægstal (1–36).");
+    if (!aar || !uge || unique.length !== 7 || isNaN(tillaegstal) || tillaegstal < 1 || tillaegstal > 36) {
+      alert("Udfyld årstal, uge, 7 forskellige vindertal (1–36) og et tillægstal (1–36).");
       return;
     }
 
-    const ny = {
-      uge,
+    const entry = {
       aar,
+      uge,
       dato: dato || `Uge ${uge}, ${aar}`,
-      vindertal: unikkeVindertal,
+      vindertal: unique,
       tillaegstal,
       gevinster: { "7": 8000000, "6+1": 179307, "6": 2710, "5": 162, "4": 70 }
     };
 
-    traekninger = traekninger.filter(t => !(t.aar === aar && t.uge === uge));
-    traekninger.push(ny);
-    sorteringTraekninger();
-    gemTraekningerTilLager();
-    opdaterAarFilter();
-    opdaterAlt();
-    alert(`Trækning for uge ${uge}, ${aar} er gemt i hukommelsen.`);
+    draws = draws.filter(d => !(d.aar === aar && d.uge === uge));
+    draws.push(entry);
+    sortDraws();
+    saveDraws();
+    renderAll();
+    alert(`Trækning for ${aar}, uge ${uge} gemt i hukommelsen.`);
   }
 
   init();
