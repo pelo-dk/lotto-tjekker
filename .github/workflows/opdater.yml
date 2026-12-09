@@ -1,0 +1,38 @@
+name: Hent Lottotal fra Danske Spil
+
+on:
+  schedule:
+    # Kører automatisk hver lørdag kl. 21:30 og 22:30 dansk tid (UTC+1/+2)
+    - cron: '30 20,21 * * 6'
+  workflow_dispatch: # Gør det muligt at starte robotten manuelt med et klik
+
+permissions:
+  contents: write
+
+jobs:
+  opdater-tal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hent filer fra arkivet
+        uses: actions/checkout@v4
+
+      - name: Opsæt Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Installer Playwright og Chromium
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Kør Python-scriptet
+        run: python hent_tal.py
+
+      - name: Gem opdaterede vindertal i GitHub
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "GitHub Action"
+          git add vindertal.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Opdateret vindertal automatisk"
+          git push
