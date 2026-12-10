@@ -24,43 +24,57 @@ def hent_lotto_data():
 
         tekst = page.inner_text("body")
 
-        # Find kugler/tal tæt på 'Vindertal' og undgå kalender/menuer/knapper
-        kandidat_tal = page.evaluate("""() => {
-            const isHiddenOrNav = (el) => {
-                while (el) {
-                    const tag = (el.tagName || '').toLowerCase();
-                    if (['nav', 'header', 'footer', 'button', 'select', 'table'].includes(tag)) {
-                        return true;
-                    }
-                    const role = (el.getAttribute && el.getAttribute('role')) || '';
-                    if (['navigation', 'button', 'menuitem', 'tab', 'listbox'].includes(role)) {
-                        return true;
-                    }
-                    el = el.parentElement;
+        data = page.evaluate("""() => {
+            const isVisible = (el) => {
+                const style = window.getComputedStyle(el);
+                if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
+                    return false;
                 }
-                return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
             };
 
-            const nums = [];
+            // Find positionen for ordene 'Vindertal' og 'Tillægstal'
+            let vindertalY = null;
+            let tillaegY = null;
+
+            const allEls = Array.from(document.querySelectorAll('*'));
+            for (const el of allEls) {
+                if (!isVisible(el) || el.children.length > 2) continue;
+                const txt = (el.innerText || '').trim();
+                const rect = el.getBoundingClientRect();
+                if (/^vindertal$/i.test(txt) && vindertalY === null && rect.top > 100) {
+                    vindertalY = rect.top + rect.height / 2;
+                }
+                if (/^tillægstal$/i.test(txt) && tillaegY === null && rect.top > 100) {
+                    tillaegY = rect.top + rect.height / 2;
+                }
+            }
+
+            // Saml alle synlige tal mellem 1 og 36 med deres koordinater
+            const numNodes = [];
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
                 const txt = node.textContent.trim();
                 if (/^([1-9]|[12]\\d|3[0-6])$/.test(txt)) {
                     const el = node.parentElement;
-                    if (el && !isHiddenOrNav(el)) {
+                    if (el && isVisible(el)) {
                         const rect = el.getBoundingClientRect();
-                        if (rect.width > 0 && rect.height > 0 && rect.top > 120) {
-                            nums.push({
+                        if (rect.top > 100) {
+                            numNodes.push({
                                 val: parseInt(txt, 10),
-                                top: Math.round(rect.top),
-                                left: Math.round(rect.left)
+                                cx: rect.left + rect.width / 2,
+                                cy: rect.top + rect.height / 2,
+                                w: rect.width,
+                                h: rect.height
                             });
                         }
                     }
                 }
             }
-            return nums;
+
+            return { vindertalY, tillaegY, numNodes };
         }""")
 
         browser.close()
@@ -72,40 +86,56 @@ def hent_lotto_data():
     dato = dato_match.group(1).lower() if dato_match else datetime.now().strftime("%d. %B")
     aar = datetime.now().year
 
+    vindertalY = data.get("vindertalY")
+    tillaegY = data.get("tillaegY")
+    num_nodes = data.get("numNodes", [])
+
     vindertal = None
     tillaegstal = None
 
-    # Prøv at finde 7 unikke tal på samme vandrette linje (inden for 25 px i højde) + et efterfølgende tillægstal
-    for i in range(len(kandidat_tal)):
-        gruppe = [kandidat_tal[i]]
-        for j in range(i + 1, len(kandidat_tal)):
-            if abs(kandidat_tal[j]["top"] - kandidat_tal[i]["top"]) <= 25:
-                if kandidat_tal[j]["val"] not in [x["val"] for x in gruppe]:
-                    gruppe.append(kandidat_tal[j])
-            if len(gruppe) == 7:
-                # Find næste unikke tal efter gruppen som tillægstal
-                for k in range(j + 1, len(kandidat_tal)):
-                    ekstra_val = kandidat_tal[k]["val"]
-                    if ekstra_val not in [x["val"] for x in gruppe]:
-                        vindertal = sorted([x["val"] for x in gruppe])
-                        tillaegstal = ekstra_val
-                        break
-                break
-        if vindertal is not None:
-            break
+    # Find 7 unikke tal tæt på 'Vindertal' (inden for 140 px lodret), sorteret fra venstre mod højre
+    if vindertalY is not None:
+        naer_vindertal = [
+            n for n in num_nodes
+            if abs(n["cy"] - vindertalY) <= 140 and n["cy"] >= vindertalY - 30
+        ]
+        naer_vindertal.sort(key=lambda n: (round(n["cy"] / 20), n["cx"]))
 
-    # Fallback: hvis tallene ikke ligger på én vandret linje, tag første 8 unikke tal fra listen
-    if vindertal is None:
-        unikke = []
-        for item in kandidat_tal:
-            if item["val"] not in unikke:
-                unikke.append(item["val"])
-            if len(unikke) == 8:
+        unikke_v = []
+        for n in naer_vindertal:
+            if n["val"] not in unikke_v:
+                unikke_v.append(n["val"])
+            if len(unikke_v) == 7:
                 break
-        if len(unikke) < 8:
-            raise ValueError(f"Fandt kun {len(unikke)} unikke tal: {unikke}")
-        vindertal = sorted(unikke[:7])
-        tillaegstal = unikke[7]
+
+        if len(unikke_v) == 7 and unikke_v != [1, 2, 3, 4, 5, 6, 7]:
+            vindertal = sorted(unikke_v)
+
+    # Find tillægstal tæt på 'Tillægstal' (inden for 140 px lodret), som ikke er blandt vindertallene
+    if vindertal is not None:
+        tillaeg_kandidater = []
+        if tillaegY is not None:
+            tillaeg_kandidater = [
+                n for n in num_nodes
+                if abs(n["cy"] - tillaegY) <= 140 and n["val"] not in vindertal
+            ]
+            tillaeg_kandidater.sort(key=lambda n: abs(n["cy"] - tillaegY))
+
+        if not tillaeg_kandidater:
+            # Ellers kig lige efter vindertal-gruppen
+            tillaeg_kandidater = [
+                n for n in num_nodes
+                if abs(n["cy"] - vindertalY) <= 140 and n["val"] not in vindertal
+            ]
+
+        if tillaeg_kandidater:
+            tillaegstal = tillaeg_kandidater[0]["val"]
+
+    if not vindertal or tillaegstal is None:
+        raise ValueError(
+            f"Kunne ikke finde pålidelige vindertal/tillægstal. vindertalY={vindertalY}, "
+            f"tillaegY={tillaegY}, fundet_vindertal={vindertal}, tillaeg={tillaegstal}"
+        )
 
     def find_gevinst(label):
         m = re.search(rf"{label}.*?([\d\.]+)\s*kr\.", tekst, re.DOTALL | re.IGNORECASE)
