@@ -64,9 +64,10 @@
     .badge.good { background: #dcfce7; color: #14532d; }
     .coupon-tag {
       display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
-      font-size: 0.78rem; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+      font-size: 0.78rem; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b;
     }
-    .coupon-tag.none { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; font-weight: 600; }
+    .coupon-tag.none { background: #fef9c3; color: #854d0e; border-color: #eab308; font-weight: 600; }
+    tr.has-coupon-win { background: #fffbeb; }
 
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.92rem; }
     th, td { padding: 10px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: middle; }
@@ -124,13 +125,14 @@
     <div class="card">
       <h2>Matchende rækker</h2>
       <div class="help">
-        Vælg <strong>periode</strong> (kuponens gyldighedsperiode, en af dine 10 5-ugers kuponperioder i 2026, kun den seneste trækning eller alle indlæste trækninger) og vælg <strong>kap / mindste antal match</strong>. Tabellen markerer hvilken kuponperiode trækningen hører til og viser <strong>Årstal</strong> forrest og <strong>Uge</strong> foran vindertallene samt <strong>+ Tillæg</strong>.
+        Vælg <strong>periode</strong> (alle indlæste værdier for 2026, kuponens gyldighedsperiode, en af dine 10 5-ugers kuponperioder i 2026, kun den seneste trækning eller alle indlæste trækninger) og vælg <strong>kap / mindste antal match</strong>. Den gulbrune kupon-markering vises på tværs af alle visninger.
       </div>
 
       <div class="controls">
         <label class="inline">
           Periode:
           <select id="periodeMode" onchange="renderAll()">
+            <option value="alle2026">Alle indlæste værdier for 2026</option>
             <option value="gyldighed">Kuponens gyldighedsperiode</option>
             <option value="seneste">Kun seneste trækning</option>
             <option value="alle">Alle indlæste trækninger i hukommelsen</option>
@@ -309,11 +311,20 @@
       september: "09", oktober: "10", november: "11", december: "12"
     };
     const m = txt.match(/(\d{1,2})\.\s*(januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december)/);
-    if (!m) return null;
-    const day = String(parseInt(m[1], 10)).padStart(2, "0");
-    const month = months[m[2]];
-    const yr = draw.aar || 2026;
-    return `${yr}-${month}-${day}`;
+    if (m) {
+      const day = String(parseInt(m[1], 10)).padStart(2, "0");
+      const month = months[m[2]];
+      const yr = draw.aar || 2026;
+      return `${yr}-${month}-${day}`;
+    }
+    if ((draw.aar || 2026) === 2026 && draw.uge) {
+      const jan4 = new Date(Date.UTC(2026, 0, 4));
+      const dayOfWeek = jan4.getUTCDay() || 7;
+      const mondayWeek1 = new Date(jan4.getTime() - (dayOfWeek - 1) * 86400000);
+      const saturday = new Date(mondayWeek1.getTime() + ((draw.uge - 1) * 7 + 5) * 86400000);
+      return saturday.toISOString().slice(0, 10);
+    }
+    return null;
   }
 
   function findCouponForDraw(draw) {
@@ -326,6 +337,7 @@
     const sel = document.getElementById("periodeMode");
     const prev = sel.value;
     sel.innerHTML = `
+      <option value="alle2026" selected>Alle indlæste værdier for 2026</option>
       <option value="gyldighed">Kuponens gyldighedsperiode</option>
       <option value="seneste">Kun seneste trækning</option>
       <option value="alle">Alle indlæste trækninger i hukommelsen</option>
@@ -444,6 +456,9 @@
   function getFilteredDraws() {
     const mode = document.getElementById("periodeMode").value;
     if (!draws.length) return [];
+    if (mode === "alle2026") {
+      return draws.filter(d => (d.aar || 2026) === 2026);
+    }
     if (mode === "seneste") return [draws[0]];
     if (mode === "gyldighed") {
       const startW = parseInt(coupon.startuge, 10) || 1;
@@ -542,10 +557,10 @@
 
         const couponBadge = m.matchedCoupon
           ? `<span class="coupon-tag">Gevinst-kupon: ${m.matchedCoupon.label}</span>`
-          : `<span class="coupon-tag none">Ikke i de 10 listede 5-ugers kuponer</span>`;
+          : `<span class="coupon-tag none">Uden for de 10 listede 5-ugers kuponer</span>`;
 
         html += `
-          <tr>
+          <tr class="${m.matchedCoupon ? "has-coupon-win" : ""}">
             <td><strong>${m.draw.aar}</strong></td>
             <td>
               <div style="margin-bottom:4px;"><strong>Uge ${m.draw.uge}</strong> <span class="muted">(${m.draw.dato || ""})</span></div>
