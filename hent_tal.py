@@ -34,13 +34,12 @@ def hent_lotto_data():
                 return r.width > 0 && r.height > 0;
             };
 
-            // Find positionen for ordene 'Vindertal' og 'Tillægstal'
             let vindertalY = null;
             let tillaegY = null;
 
             const allEls = Array.from(document.querySelectorAll('*'));
             for (const el of allEls) {
-                if (!isVisible(el) || el.children.length > 2) continue;
+                if (!isVisible(el) || el.children.length > 3) continue;
                 const txt = (el.innerText || '').trim();
                 const rect = el.getBoundingClientRect();
                 if (/^vindertal$/i.test(txt) && vindertalY === null && rect.top > 100) {
@@ -51,7 +50,6 @@ def hent_lotto_data():
                 }
             }
 
-            // Saml alle synlige tal mellem 1 og 36 med deres koordinater
             const numNodes = [];
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
@@ -65,9 +63,7 @@ def hent_lotto_data():
                             numNodes.push({
                                 val: parseInt(txt, 10),
                                 cx: rect.left + rect.width / 2,
-                                cy: rect.top + rect.height / 2,
-                                w: rect.width,
-                                h: rect.height
+                                cy: rect.top + rect.height / 2
                             });
                         }
                     }
@@ -93,13 +89,13 @@ def hent_lotto_data():
     vindertal = None
     tillaegstal = None
 
-    # Find 7 unikke tal tæt på 'Vindertal' (inden for 140 px lodret), sorteret fra venstre mod højre
     if vindertalY is not None:
+        max_y = tillaegY if (tillaegY is not None and tillaegY > vindertalY) else (vindertalY + 420)
         naer_vindertal = [
             n for n in num_nodes
-            if abs(n["cy"] - vindertalY) <= 140 and n["cy"] >= vindertalY - 30
+            if (vindertalY - 20) <= n["cy"] <= max_y
         ]
-        naer_vindertal.sort(key=lambda n: (round(n["cy"] / 20), n["cx"]))
+        naer_vindertal.sort(key=lambda n: (round(n["cy"] / 25), n["cx"]))
 
         unikke_v = []
         for n in naer_vindertal:
@@ -111,25 +107,24 @@ def hent_lotto_data():
         if len(unikke_v) == 7 and unikke_v != [1, 2, 3, 4, 5, 6, 7]:
             vindertal = sorted(unikke_v)
 
-    # Find tillægstal tæt på 'Tillægstal' (inden for 140 px lodret), som ikke er blandt vindertallene
     if vindertal is not None:
-        tillaeg_kandidater = []
         if tillaegY is not None:
             tillaeg_kandidater = [
                 n for n in num_nodes
-                if abs(n["cy"] - tillaegY) <= 140 and n["val"] not in vindertal
+                if abs(n["cy"] - tillaegY) <= 180 and n["val"] not in vindertal
             ]
             tillaeg_kandidater.sort(key=lambda n: abs(n["cy"] - tillaegY))
+            if tillaeg_kandidater:
+                tillaegstal = tillaeg_kandidater[0]["val"]
 
-        if not tillaeg_kandidater:
-            # Ellers kig lige efter vindertal-gruppen
-            tillaeg_kandidater = [
+        if tillaegstal is None:
+            efter = [
                 n for n in num_nodes
-                if abs(n["cy"] - vindertalY) <= 140 and n["val"] not in vindertal
+                if n["cy"] > vindertalY and n["val"] not in vindertal
             ]
-
-        if tillaeg_kandidater:
-            tillaegstal = tillaeg_kandidater[0]["val"]
+            efter.sort(key=lambda n: n["cy"])
+            if efter:
+                tillaegstal = efter[0]["val"]
 
     if not vindertal or tillaegstal is None:
         raise ValueError(
