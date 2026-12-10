@@ -24,45 +24,88 @@ def hent_lotto_data():
 
         tekst = page.inner_text("body")
 
-        # Aflæs kun isolerede tal-elementer (kugler), ikke lange sætninger
-        kugle_tal = page.evaluate("""() => {
-            const result = [];
+        # Find kugler/tal tæt på 'Vindertal' og undgå kalender/menuer/knapper
+        kandidat_tal = page.evaluate("""() => {
+            const isHiddenOrNav = (el) => {
+                while (el) {
+                    const tag = (el.tagName || '').toLowerCase();
+                    if (['nav', 'header', 'footer', 'button', 'select', 'table'].includes(tag)) {
+                        return true;
+                    }
+                    const role = (el.getAttribute && el.getAttribute('role')) || '';
+                    if (['navigation', 'button', 'menuitem', 'tab', 'listbox'].includes(role)) {
+                        return true;
+                    }
+                    el = el.parentElement;
+                }
+                return false;
+            };
+
+            const nums = [];
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
                 const txt = node.textContent.trim();
                 if (/^([1-9]|[12]\\d|3[0-6])$/.test(txt)) {
-                    const parentText = node.parentElement ? node.parentElement.innerText.trim() : txt;
-                    if (parentText === txt) {
-                        result.push(parseInt(txt, 10));
+                    const el = node.parentElement;
+                    if (el && !isHiddenOrNav(el)) {
+                        const rect = el.getBoundingClientRect();
+                        if (rect.width > 0 && rect.height > 0 && rect.top > 120) {
+                            nums.push({
+                                val: parseInt(txt, 10),
+                                top: Math.round(rect.top),
+                                left: Math.round(rect.left)
+                            });
+                        }
                     }
                 }
             }
-            return result;
+            return nums;
         }""")
 
         browser.close()
 
-    uge_match = re.search(r"UGE\s*(\d+)", tekst, re.IGNORECASE)
+    uge_match = re.search(r"\bUGE\s*(\d{1,2})\b", tekst, re.IGNORECASE)
     uge = int(uge_match.group(1)) if uge_match else datetime.now().isocalendar()[1]
 
-    dato_match = re.search(r"LØRDAG\s*(\d+\.\s*[A-ZÆØÅ]+)", tekst, re.IGNORECASE)
-    dato = dato_match.group(1).title() if dato_match else datetime.now().strftime("%d. %B")
+    dato_match = re.search(r"\bLØRDAG\s*(\d{1,2}\.\s*[A-ZÆØÅa-zæøå]+)", tekst, re.IGNORECASE)
+    dato = dato_match.group(1).lower() if dato_match else datetime.now().strftime("%d. %B")
     aar = datetime.now().year
 
-    # Find de første 8 kugler der udgør 7 unikke stigende vindertal + 1 tillægstal
     vindertal = None
     tillaegstal = None
-    for i in range(len(kugle_tal) - 7):
-        kandidat = kugle_tal[i:i + 7]
-        ekstra = kugle_tal[i + 7]
-        if len(set(kandidat)) == 7 and kandidat == sorted(kandidat) and ekstra not in kandidat:
-            vindertal = kandidat
-            tillaegstal = ekstra
+
+    # Prøv at finde 7 unikke tal på samme vandrette linje (inden for 25 px i højde) + et efterfølgende tillægstal
+    for i in range(len(kandidat_tal)):
+        gruppe = [kandidat_tal[i]]
+        for j in range(i + 1, len(kandidat_tal)):
+            if abs(kandidat_tal[j]["top"] - kandidat_tal[i]["top"]) <= 25:
+                if kandidat_tal[j]["val"] not in [x["val"] for x in gruppe]:
+                    gruppe.append(kandidat_tal[j])
+            if len(gruppe) == 7:
+                # Find næste unikke tal efter gruppen som tillægstal
+                for k in range(j + 1, len(kandidat_tal)):
+                    ekstra_val = kandidat_tal[k]["val"]
+                    if ekstra_val not in [x["val"] for x in gruppe]:
+                        vindertal = sorted([x["val"] for x in gruppe])
+                        tillaegstal = ekstra_val
+                        break
+                break
+        if vindertal is not None:
             break
 
-    if not vindertal:
-        raise ValueError(f"Kunne ikke finde 7 stigende vindertal + tillægstal i: {kugle_tal[:30]}")
+    # Fallback: hvis tallene ikke ligger på én vandret linje, tag første 8 unikke tal fra listen
+    if vindertal is None:
+        unikke = []
+        for item in kandidat_tal:
+            if item["val"] not in unikke:
+                unikke.append(item["val"])
+            if len(unikke) == 8:
+                break
+        if len(unikke) < 8:
+            raise ValueError(f"Fandt kun {len(unikke)} unikke tal: {unikke}")
+        vindertal = sorted(unikke[:7])
+        tillaegstal = unikke[7]
 
     def find_gevinst(label):
         m = re.search(rf"{label}.*?([\d\.]+)\s*kr\.", tekst, re.DOTALL | re.IGNORECASE)
