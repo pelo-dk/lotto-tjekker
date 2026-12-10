@@ -12,7 +12,7 @@ def hent_lotto_data():
         browser = p.chromium.launch(headless=True)
         page = browser.new_page(locale="da-DK")
         page.goto(URL, wait_until="networkidle", timeout=60000)
-        page.wait_for_timeout(3000)
+        page.wait_for_timeout(4000)
 
         try:
             afvis_knap = page.locator("button:has-text('Afvis'), button:has-text('Kun nødvendige')").first
@@ -24,56 +24,33 @@ def hent_lotto_data():
 
         tekst = page.inner_text("body")
 
-        data = page.evaluate("""() => {
-            const isVisible = (el) => {
-                const style = window.getComputedStyle(el);
-                if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
-                    return false;
-                }
-                const r = el.getBoundingClientRect();
-                return r.width > 0 && r.height > 0;
-            };
-
-            let vindertalY = null;
-            let tillaegY = null;
-
-            const allEls = Array.from(document.querySelectorAll('*'));
-            for (const el of allEls) {
-                if (!isVisible(el) || el.children.length > 3) continue;
-                const txt = (el.innerText || '').trim();
-                const rect = el.getBoundingClientRect();
-                if (/^vindertal$/i.test(txt) && vindertalY === null && rect.top > 100) {
-                    vindertalY = rect.top + rect.height / 2;
-                }
-                if (/^tillægstal$/i.test(txt) && tillaegY === null && rect.top > 100) {
-                    tillaegY = rect.top + rect.height / 2;
-                }
-            }
-
-            const numNodes = [];
+        kugler = page.evaluate("""() => {
+            const out = [];
             const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
             let node;
             while ((node = walker.nextNode())) {
                 const txt = node.textContent.trim();
                 if (/^([1-9]|[12]\\d|3[0-6])$/.test(txt)) {
                     const el = node.parentElement;
-                    if (el && isVisible(el)) {
-                        const rect = el.getBoundingClientRect();
-                        if (rect.top > 100) {
-                            numNodes.push({
-                                val: parseInt(txt, 10),
-                                cx: rect.left + rect.width / 2,
-                                cy: rect.top + rect.height / 2
-                            });
-                        }
+                    if (!el) continue;
+                    const r = el.getBoundingClientRect();
+                    const st = window.getComputedStyle(el);
+                    if (st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+                        out.push({
+                            val: parseInt(txt, 10),
+                            top: Math.round(r.top),
+                            left: Math.round(r.left),
+                            tag: el.tagName.toLowerCase()
+                        });
                     }
                 }
             }
-
-            return { vindertalY, tillaegY, numNodes };
+            return out;
         }""")
 
         browser.close()
+
+    print("Første 40 synlige 1-36 tal på siden:", [(k["val"], k["top"], k["left"]) for k in kugler[:40]])
 
     uge_match = re.search(r"\bUGE\s*(\d{1,2})\b", tekst, re.IGNORECASE)
     uge = int(uge_match.group(1)) if uge_match else datetime.now().isocalendar()[1]
@@ -82,54 +59,34 @@ def hent_lotto_data():
     dato = dato_match.group(1).lower() if dato_match else datetime.now().strftime("%d. %B")
     aar = datetime.now().year
 
-    vindertalY = data.get("vindertalY")
-    tillaegY = data.get("tillaegY")
-    num_nodes = data.get("numNodes", [])
+    # Find teksten efter 'Vindertal' og før 'Tillægstal' / 'ANTAL RIGTIGE'
+    v_slice = re.search(r"Vindertal(.*?)(?:Tillægstal|ANTAL RIGTIGE)", tekst, re.DOTALL | re.IGNORECASE)
+    t_slice = re.search(r"Tillægstal(.*?)(?:ANTAL RIGTIGE|Joker|$)", tekst, re.DOTALL | re.IGNORECASE)
 
     vindertal = None
     tillaegstal = None
 
-    if vindertalY is not None:
-        max_y = tillaegY if (tillaegY is not None and tillaegY > vindertalY) else (vindertalY + 420)
-        naer_vindertal = [
-            n for n in num_nodes
-            if (vindertalY - 20) <= n["cy"] <= max_y
-        ]
-        naer_vindertal.sort(key=lambda n: (round(n["cy"] / 25), n["cx"]))
-
-        unikke_v = []
-        for n in naer_vindertal:
-            if n["val"] not in unikke_v:
-                unikke_v.append(n["val"])
-            if len(unikke_v) == 7:
+    if v_slice:
+        v_tal = []
+        for t in re.findall(r"\b([1-9]|[12]\d|3[0-6])\b", v_slice.group(1)):
+            n = int(t)
+            if n not in v_tal:
+                v_tal.append(n)
+            if len(v_tal) == 7:
                 break
+        if len(v_tal) == 7:
+            vindertal = sorted(v_tal)
 
-        if len(unikke_v) == 7 and unikke_v != [1, 2, 3, 4, 5, 6, 7]:
-            vindertal = sorted(unikke_v)
-
-    if vindertal is not None:
-        if tillaegY is not None:
-            tillaeg_kandidater = [
-                n for n in num_nodes
-                if abs(n["cy"] - tillaegY) <= 180 and n["val"] not in vindertal
-            ]
-            tillaeg_kandidater.sort(key=lambda n: abs(n["cy"] - tillaegY))
-            if tillaeg_kandidater:
-                tillaegstal = tillaeg_kandidater[0]["val"]
-
-        if tillaegstal is None:
-            efter = [
-                n for n in num_nodes
-                if n["cy"] > vindertalY and n["val"] not in vindertal
-            ]
-            efter.sort(key=lambda n: n["cy"])
-            if efter:
-                tillaegstal = efter[0]["val"]
+    if t_slice and vindertal:
+        for t in re.findall(r"\b([1-9]|[12]\d|3[0-6])\b", t_slice.group(1)):
+            n = int(t)
+            if n not in vindertal:
+                tillaegstal = n
+                break
 
     if not vindertal or tillaegstal is None:
         raise ValueError(
-            f"Kunne ikke finde pålidelige vindertal/tillægstal. vindertalY={vindertalY}, "
-            f"tillaegY={tillaegY}, fundet_vindertal={vindertal}, tillaeg={tillaegstal}"
+            f"Kunne ikke finde 7 vindertal + tillægstal. fundet_vindertal={vindertal}, tillaeg={tillaegstal}"
         )
 
     def find_gevinst(label):
