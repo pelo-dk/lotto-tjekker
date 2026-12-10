@@ -6,15 +6,8 @@ JSON_FIL = "vindertal.json"
 ARKIV_URL = "https://danskelotto.com/lotto/vindertal/arkiv-2026"
 AAR = 2026
 
-MAANEDER_DA = {
-    1: "januar", 2: "februar", 3: "marts", 4: "april",
-    5: "maj", 6: "juni", 7: "juli", 8: "august",
-    9: "september", 10: "oktober", 11: "november", 12: "december"
-}
-
 
 def parse_kr(tekst_beloeb):
-    # F.eks. "162,00 kr." eller "70,00 kr." -> 162 eller 70
     m = re.search(r"([\d\.]+)(?:,\d+)?\s*kr", tekst_beloeb)
     if not m:
         return 0
@@ -27,7 +20,7 @@ def udtraek_praemier_fra_side_tekst(body_text):
     linjer = [re.sub(r"\s+", " ", l).strip() for l in body_text.splitlines() if l.strip()]
 
     for i, l in enumerate(linjer):
-        kontekst = " ".join(linjer[i:min(len(linjer), i + 4)])
+        kontekst = " ".join(linjer[i:min(len(linjer), i + 5)])
         if re.search(r"\b7 rigtige\b", l, re.IGNORECASE) and gevinster["7"] == 0:
             gevinster["7"] = parse_kr(kontekst)
         elif re.search(r"\b6 rigtige \+ 1 Tillægstal\b", l, re.IGNORECASE) and gevinster["6+1"] == 0:
@@ -42,7 +35,62 @@ def udtraek_praemier_fra_side_tekst(body_text):
     return gevinster
 
 
+def find_uge_og_dato(body_text, url):
+    uge_m = re.search(r"Uge\s*:?\s*(\d{1,2})\s*/\s*2026", body_text, re.IGNORECASE)
+    uge_nr = int(uge_m.group(1)) if uge_m else None
+
+    dato_m = re.search(
+        r"\b(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag),?\s+(\d{1,2}\.?\s+[a-zæøå]+\s+2026)",
+        body_text,
+        re.IGNORECASE
+    )
+    if dato_m:
+        dato_str = f"{dato_m.group(1).lower()} {dato_m.group(2).lower()}"
+    else:
+        slug = url.rstrip("/").split("/")[-1].replace("-", " ")
+        dato_str = slug
+
+    return uge_nr, dato_str
+
+
+def find_tal_fra_tekst(body_text):
+    # Find tal 1-36 i linjer mellem dato/uge og Joker/Præmieprognose
+    linjer = [re.sub(r"\s+", " ", l).strip() for l in body_text.splitlines() if l.strip()]
+    tal_liste = []
+    aktiv = False
+
+    for l in linjer:
+        if re.search(r"Uge\s*:?\s*\d{1,2}\s*/\s*2026", l, re.IGNORECASE) or re.search(
+            r"\b(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag),?\s+\d{1,2}",
+            l,
+            re.IGNORECASE
+        ):
+            aktiv = True
+        if not aktiv:
+            continue
+        if re.search(r"\b(Joker|Præmieprognose|1\.\s*Præmiepuljen)\b", l, re.IGNORECASE):
+            break
+        for t in re.findall(r"\b([1-9]|[12]\d|3[0-6])\b", l):
+            n = int(t)
+            if n not in tal_liste:
+                tal_liste.append(n)
+        if len(tal_liste) >= 8:
+            break
+
+    if len(tal_liste) < 8:
+        return None, None
+    return sorted(tal_liste[:7]), tal_liste[7]
+
+
 def hent_2026_med_prognose():
+    try:
+        with open(JSON_FIL, "r", encoding="utf-8") as f:
+            eksisterende = json.load(f)
+    except FileNotFoundError:
+        eksisterende = []
+
+    samlet = {(p.get("aar"), p.get("uge")): p for p in eksisterende}
+
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         context = browser.new_context(locale="da-DK")
@@ -59,103 +107,78 @@ def hent_2026_med_prognose():
         except Exception:
             pass
 
-        # Find alle links på arkivsiden, der peger på en specifik trækningsdato i 2026
         links = page.evaluate("""() => {
             const anchors = Array.from(document.querySelectorAll('a[href]'));
             return anchors
-                .map(a => ({ href: a.href, text: (a.innerText || '').trim() }))
-                .filter(item =>
-                    item.href.includes('/lotto/vindertal/') &&
-                    !item.href.includes('/arkiv') &&
-                    item.href.includes('2026')
+                .map(a => a.href)
+                .filter(href =>
+                    href.includes('/lotto/vindertal/') &&
+                    !href.includes('/arkiv') &&
+                    href.includes('2026')
                 );
         }""")
 
-        # Fjern dubletter i URL'er og bevar rækkefølgen
         unikke_urls = []
         set_urls = set()
-        for item in links:
-            u = item["href"].split("#")[0].rstrip("/")
-            if u not in set_urls:
-                set_urls.add(u)
-                unikke_urls.append(u)
+        for u in links:
+            clean = u.split("#")[0].rstrip("/")
+            if clean not in set_urls:
+                set_urls.add(clean)
+                unikke_urls.append(clean)
 
         print(f"Fandt {len(unikke_urls)} træknings-URL'er for {AAR} på arkivsiden.")
 
-        traekninger = []
+        opdaterede_uger = 0
         for url in unikke_urls:
             try:
                 page.goto(url, wait_until="domcontentloaded", timeout=45000)
                 page.wait_for_timeout(1200)
                 body_text = page.inner_text("body")
 
-                uge_m = re.search(r"\bUge[:\s]+(\d{1,2})\s*/\s*2026\b", body_text, re.IGNORECASE)
-                if not uge_m:
-                    continue
-                uge_nr = int(uge_m.group(1))
-
-                dato_m = re.search(
-                    r"\b(mandag|tirsdag|onsdag|torsdag|fredag|lørdag|søndag)\s+(\d{1,2}\s+[a-zæøå]+\s+2026)",
-                    body_text,
-                    re.IGNORECASE
-                )
-                dato_str = f"{dato_m.group(1).lower()} {dato_m.group(2).lower()}" if dato_m else f"Uge {uge_nr}, {AAR}"
-
-                # Find tal mellem 1 og 36 tæt på dato/uge-blokken
-                linjer = [re.sub(r"\s+", " ", l).strip() for l in body_text.splitlines() if l.strip()]
-                tal_liste = []
-                for idx, l in enumerate(linjer):
-                    if re.search(rf"\bUge[:\s]+0?{uge_nr}\s*/\s*2026\b", l, re.IGNORECASE):
-                        for k in linjer[max(0, idx - 3):min(len(linjer), idx + 5)]:
-                            for t in re.findall(r"\b([1-9]|[12]\d|3[0-6])\b", k):
-                                n = int(t)
-                                if n not in tal_liste:
-                                    tal_liste.append(n)
-                        break
-
-                if len(tal_liste) < 8:
-                    continue
-
-                vindertal = sorted(tal_liste[:7])
-                tillaegstal = tal_liste[7]
+                uge_nr, dato_str = find_uge_og_dato(body_text, url)
                 gevinster = udtraek_praemier_fra_side_tekst(body_text)
+                vindertal, tillaegstal = find_tal_fra_tekst(body_text)
 
-                traekninger.append({
+                if uge_nr is None:
+                    print(f"Advarsel: kunne ikke finde ugenummer på {url}")
+                    continue
+
+                eksisterende_post = samlet.get((AAR, uge_nr))
+                if vindertal is None and eksisterende_post:
+                    vindertal = eksisterende_post.get("vindertal")
+                    tillaegstal = eksisterende_post.get("tillaegstal")
+
+                if vindertal is None:
+                    print(f"Advarsel: kunne ikke finde 8 tal for uge {uge_nr} ({url})")
+                    continue
+
+                samlet[(AAR, uge_nr)] = {
                     "uge": uge_nr,
                     "aar": AAR,
                     "dato": dato_str,
                     "vindertal": vindertal,
                     "tillaegstal": tillaegstal,
                     "gevinster": gevinster
-                })
+                }
+                opdaterede_uger += 1
             except Exception as ex:
-                print(f"Sprang {url} over pga. fejl: {ex}")
+                print(f"Fejl på {url}: {ex}")
 
         browser.close()
 
-    traekninger.sort(key=lambda x: (x["aar"], x["uge"]), reverse=True)
-    print(f"Færdig: udtrak {len(traekninger)} trækninger med prognose for {AAR}.")
-    for t in traekninger[:5]:
-        print("  PRØVE:", t["uge"], t["dato"], "4 rigtige:", t["gevinster"]["4"], "5 rigtige:", t["gevinster"]["5"])
-    return traekninger
+    sorteret = sorted(samlet.values(), key=lambda x: (x.get("aar", 0), x.get("uge", 0)), reverse=True)
+    print(f"Opdaterede {opdaterede_uger} uger; i alt {len(sorteret)} trækninger i {JSON_FIL}.")
+    for t in sorteret[:5]:
+        g = t.get("gevinster", {})
+        print(f"  Uge {t.get('uge')}: 4 rigtige = {g.get('4', 0)} kr., 5 rigtige = {g.get('5', 0)} kr.")
+    return sorteret
 
 
 def opdater_json():
-    nye = hent_2026_med_prognose()
-    if not nye:
-        raise ValueError("Fandt ingen trækninger med prognose – tjek loggen for detaljer.")
+    sorteret = hent_2026_med_prognose()
+    if not sorteret:
+        raise ValueError("Ingen trækninger tilgængelige i vindertal.json.")
 
-    try:
-        with open(JSON_FIL, "r", encoding="utf-8") as f:
-            eksisterende = json.load(f)
-    except FileNotFoundError:
-        eksisterende = []
-
-    samlet = {(p.get("aar"), p.get("uge")): p for p in eksisterende}
-    for p in nye:
-        samlet[(p["aar"], p["uge"])] = p
-
-    sorteret = sorted(samlet.values(), key=lambda x: (x.get("aar", 0), x.get("uge", 0)), reverse=True)
     with open(JSON_FIL, "w", encoding="utf-8") as f:
         json.dump(sorteret, f, ensure_ascii=False, indent=2)
 
